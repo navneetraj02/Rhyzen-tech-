@@ -24,7 +24,7 @@ export function Solution() {
         
         <div className="flex flex-col items-center mb-16">
           <SlideReveal direction="right" delay={0.2} className="heading-massive text-white">LIVING</SlideReveal>
-          <SlideReveal direction="right" delay={0.4} className="heading-massive text-violet">SYSTEMS.</SlideReveal>
+          <SlideReveal direction="right" delay={0.4} className="heading-massive text-violet">SYSTEMS</SlideReveal>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 max-w-4xl w-full">

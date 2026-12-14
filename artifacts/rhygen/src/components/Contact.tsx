@@ -20,8 +20,8 @@ export function Contact() {
 
           <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
             <div className="flex flex-col gap-12">
-              <h2 className="text-[clamp(40px,5vw,72px)] font-bold text-white leading-[0.9]">
-                SCALE <br/> <span className="text-violet">TOGETHER.</span>
+              <h2 className="text-[clamp(28px,4vw,52px)] font-bold text-white leading-[0.95]">
+                SCALE <br/> <span className="text-violet">TOGETHER</span>
               </h2>
               <p className="text-xl text-[#A0A8C0] font-light leading-relaxed">
                 Rhygen is actively engaging with fleet operators, CV manufacturers, and strategic partners to redefine freight economics.

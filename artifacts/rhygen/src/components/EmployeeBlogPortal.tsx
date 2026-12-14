@@ -1,0 +1,1605 @@
+import { useState, useEffect, useMemo, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Download,
+  ExternalLink,
+  Eye,
+  FileText,
+  FileUp,
+  Heart,
+  ImagePlus,
+  KeyRound,
+  LogOut,
+  Paperclip,
+  PenLine,
+  RefreshCw,
+  Search,
+  Send,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { teamMembers } from "../data/team";
+import {
+  authenticateEmployee,
+  connectBlogStream,
+  deleteBlogPostApi,
+  fetchBlogPosts,
+  fetchEmployees,
+  formatFileSize,
+  publishBlogPost,
+  registerEmployeeAccount,
+  resolveMediaUrl,
+  uploadBlogAttachment,
+  verifyEmployeeSession,
+  type AuthenticatedEmployee,
+  type BlogAttachment,
+  type BlogPost,
+} from "../lib/blogApi";
+
+const SESSION_STORAGE_KEY = "rhygen_portal_session_v1";
+
+const DEFAULT_CATEGORIES = [
+  "Powertrain & Mechanical",
+  "Embedded & AI",
+  "Field Testing",
+  "Operations & Strategy",
+];
+
+function estimateReadTime(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const mins = Math.max(1, Math.ceil(words / 180));
+  return `${mins} min read`;
+}
+
+function makeDefaultEmail(name: string): string {
+  const first = name.trim().toLowerCase().split(/\s+/)[0] || "team";
+  return `${first}@rhygentech.com`;
+}
+
+const FALLBACK_EMPLOYEES: AuthenticatedEmployee[] = teamMembers.map((m, idx) => ({
+  id: `seed-${idx + 1}`,
+  name: m.name,
+  email: makeDefaultEmail(m.name),
+  role: m.role,
+  badge: m.badge,
+  image: m.image,
+}));
+
+export function EmployeeBlogPortal() {
+  const [screen, setScreen] = useState<"welcome" | "auth" | "studio">("welcome");
+  const [authTab, setAuthTab] = useState<"signin" | "signup">("signin");
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [currentEmployee, setCurrentEmployee] = useState<AuthenticatedEmployee | null>(null);
+
+  // Employee directory (fetched from backend so newly signed-up accounts appear!)
+  const [employees, setEmployees] = useState<AuthenticatedEmployee[]>(FALLBACK_EMPLOYEES);
+
+  // Sign In form state
+  const [authSelectedEmail, setAuthSelectedEmail] = useState<string>(FALLBACK_EMPLOYEES[0].email);
+  const [customLoginEmail, setCustomLoginEmail] = useState("");
+  const [authPasscode, setAuthPasscode] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  // Sign Up form state
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupRole, setSignupRole] = useState("");
+  const [signupBadge, setSignupBadge] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+
+  // Studio posts state
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+
+  // Composer state
+  const [title, setTitle] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>(DEFAULT_CATEGORIES[0]);
+  const [customCategory, setCustomCategory] = useState("");
+  const [tag, setTag] = useState("");
+  const [excerpt, setExcerpt] = useState("");
+  const [content, setContent] = useState("");
+  const [attachments, setAttachments] = useState<BlogAttachment[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Manage list state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [inspectPost, setInspectPost] = useState<BlogPost | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const mainSiteHomeUrl = useMemo(() => {
+    if (typeof window === "undefined") return "/";
+    const { hostname, protocol } = window.location;
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return `${protocol}//${hostname}:9876/`;
+    }
+    if (hostname.startsWith("blog.") || hostname.startsWith("blogs.")) {
+      const rootDomain = hostname.replace(/^blogs?\./, "");
+      return `${protocol}//${rootDomain}/`;
+    }
+    return "/";
+  }, []);
+
+  const mainSiteBlogUrl = useMemo(() => {
+    if (typeof window === "undefined") return "/blog";
+    const { hostname, protocol } = window.location;
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return `${protocol}//${hostname}:9876/blog`;
+    }
+    if (hostname.startsWith("blog.") || hostname.startsWith("blogs.")) {
+      const rootDomain = hostname.replace(/^blogs?\./, "");
+      return `${protocol}//${rootDomain}/blog`;
+    }
+    return "/blog";
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3600);
+  };
+
+  // Load initial posts (used for welcome preview & studio) + employee list
+  useEffect(() => {
+    let active = true;
+
+    fetchEmployees()
+      .then((list) => {
+        if (active && list.length > 0) {
+          setEmployees(list);
+          setAuthSelectedEmail(list[0].email);
+        }
+      })
+      .catch(() => {
+        // Keep fallback team list
+      });
+
+    fetchBlogPosts()
+      .then((serverPosts) => {
+        if (!active) return;
+        setPosts(serverPosts);
+        setLoadingPosts(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadingPosts(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Restore saved employee session if valid
+  useEffect(() => {
+    let active = true;
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) {
+      setCheckingSession(false);
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw) as { token: string };
+      if (!parsed?.token) {
+        setCheckingSession(false);
+        return;
+      }
+      verifyEmployeeSession(parsed.token)
+        .then((employee) => {
+          if (!active) return;
+          if (employee) {
+            setAuthToken(parsed.token);
+            setCurrentEmployee(employee);
+            setScreen("studio");
+          } else {
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+          }
+          setCheckingSession(false);
+        })
+        .catch(() => {
+          if (active) setCheckingSession(false);
+        });
+    } catch {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      setCheckingSession(false);
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Subscribe to SSE stream in studio
+  useEffect(() => {
+    if (screen !== "studio") return;
+    let active = true;
+
+    const disconnect = connectBlogStream({
+      onCreated: (post) => {
+        if (!active) return;
+        setPosts((prev) => (prev.some((p) => p.id === post.id) ? prev : [post, ...prev]));
+      },
+      onUpdated: (post) => {
+        if (!active) return;
+        setPosts((prev) => prev.map((p) => (p.id === post.id ? post : p)));
+        setInspectPost((prev) => (prev?.id === post.id ? post : prev));
+      },
+      onDeleted: (id) => {
+        if (!active) return;
+        setPosts((prev) => prev.filter((p) => p.id !== id));
+        setInspectPost((prev) => (prev?.id === id ? null : prev));
+      },
+    });
+
+    return () => {
+      active = false;
+      disconnect();
+    };
+  }, [screen]);
+
+  const selectedEmployeeRecord = useMemo(
+    () => employees.find((e) => e.email === authSelectedEmail) ?? null,
+    [employees, authSelectedEmail],
+  );
+
+  const handleEmployeeSelectChange = (emailVal: string) => {
+    setAuthSelectedEmail(emailVal);
+    setAuthError(null);
+  };
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthInfo(null);
+
+    const isCustomEmail = authSelectedEmail === "__custom__";
+    const targetEmail = isCustomEmail ? customLoginEmail.trim() : authSelectedEmail;
+
+    if (!targetEmail) {
+      setAuthError("Please enter your work email.");
+      return;
+    }
+    if (!authPasscode.trim()) {
+      setAuthError("Please enter your password or company passcode.");
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      const res = await authenticateEmployee({
+        email: targetEmail,
+        passcode: authPasscode.trim(),
+        name: selectedEmployeeRecord?.name,
+        role: selectedEmployeeRecord?.role,
+        badge: selectedEmployeeRecord?.badge,
+        image: selectedEmployeeRecord?.image ?? null,
+      });
+      setAuthToken(res.token);
+      setCurrentEmployee(res.employee);
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: res.token }));
+      setAuthPasscode("");
+      setScreen("studio");
+      showToast(`Signed in as ${res.employee.name}`);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthInfo(null);
+
+    if (!signupName.trim() || signupName.trim().length < 2) {
+      setAuthError("Please enter your full name.");
+      return;
+    }
+    if (!signupEmail.trim()) {
+      setAuthError("Please enter your work email.");
+      return;
+    }
+    if (!signupRole.trim() || signupRole.trim().length < 2) {
+      setAuthError("Please enter your role at RHYGEN.");
+      return;
+    }
+    if (signupPassword.trim().length < 6) {
+      setAuthError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      const res = await registerEmployeeAccount({
+        name: signupName.trim(),
+        email: signupEmail.trim().toLowerCase(),
+        role: signupRole.trim(),
+        badge: signupBadge.trim() || "RHYGEN",
+        password: signupPassword.trim(),
+      });
+
+      // Add newly created employee to local dropdown immediately & sign them in
+      setEmployees((prev) => {
+        const filtered = prev.filter((item) => item.email !== res.employee.email);
+        return [...filtered, res.employee];
+      });
+      setAuthSelectedEmail(res.employee.email);
+      setAuthToken(res.token);
+      setCurrentEmployee(res.employee);
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: res.token }));
+
+      setSignupName("");
+      setSignupEmail("");
+      setSignupRole("");
+      setSignupBadge("");
+      setSignupPassword("");
+      setScreen("studio");
+      showToast(`Account created for ${res.employee.name}`);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Could not create account.");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleSwitchEmployee = () => {
+    setAuthError(null);
+    setAuthInfo("Select another employee profile or sign up with a work email.");
+    setAuthTab("signin");
+    setAuthPasscode("");
+    setScreen("auth");
+  };
+
+  const handleSignOut = () => {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    setAuthToken(null);
+    setCurrentEmployee(null);
+    setScreen("welcome");
+  };
+
+  const handleFilesSelected = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0 || !authToken) return;
+    setFormError(null);
+    setUploadingFiles(true);
+
+    try {
+      const uploaded: BlogAttachment[] = [];
+      for (const file of Array.from(fileList)) {
+        const attachment = await uploadBlogAttachment(file, authToken);
+        uploaded.push(attachment);
+      }
+      setAttachments((prev) => [...prev, ...uploaded]);
+      showToast(
+        `Uploaded ${uploaded.length} file${uploaded.length > 1 ? "s" : ""} ready to attach`,
+      );
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "File upload failed.");
+    } finally {
+      setUploadingFiles(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveAttachment = (id: string) => {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const resolvedCategory =
+    selectedCategory === "__custom__" ? customCategory.trim() : selectedCategory;
+
+  const filteredPosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return posts;
+    return posts.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.authorName.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.tag.toLowerCase().includes(q),
+    );
+  }, [posts, searchQuery]);
+
+  const handlePublish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!authToken || !currentEmployee) {
+      setFormError("Please sign in first.");
+      return;
+    }
+
+    if (!resolvedCategory || resolvedCategory.length < 2) {
+      setFormError("Please enter a category name.");
+      return;
+    }
+    if (!title.trim() || title.trim().length < 3) {
+      setFormError("Please enter a blog title (at least 3 characters).");
+      return;
+    }
+    if (content.trim().length < 20) {
+      setFormError("Please write at least 20 characters for the article body.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const created = await publishBlogPost(
+        {
+          title: title.trim(),
+          excerpt: excerpt.trim() || undefined,
+          content: content.trim(),
+          category: resolvedCategory,
+          authorName: currentEmployee.name,
+          authorRole: currentEmployee.role,
+          authorImage: currentEmployee.image ?? null,
+          authorBadge: currentEmployee.badge || "RHYGEN",
+          tag: tag.trim() || "Team Update",
+          attachments,
+        },
+        authToken,
+      );
+
+      setPosts((prev) => (prev.some((p) => p.id === created.id) ? prev : [created, ...prev]));
+      setTitle("");
+      setTag("");
+      setExcerpt("");
+      setContent("");
+      setCustomCategory("");
+      if (selectedCategory === "__custom__") {
+        setSelectedCategory(DEFAULT_CATEGORIES[0]);
+      }
+      setAttachments([]);
+      setPreviewMode(false);
+      showToast(`Published "${created.title}" to RHYGEN`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to publish blog.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!authToken) return;
+    try {
+      await deleteBlogPostApi(id, authToken);
+      setPosts((prev) => prev.filter((p) => p.id !== id));
+      if (inspectPost?.id === id) setInspectPost(null);
+      setConfirmDeleteId(null);
+      showToast("Post removed.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to delete post.");
+    }
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="relative z-10 min-h-screen w-full flex items-center justify-center bg-[#070710]/90">
+        <p className="text-xs font-mono uppercase tracking-[4px] text-white/60">
+          Loading...
+        </p>
+      </div>
+    );
+  }
+
+  // SCREEN 1: BESPOKE EDITORIAL WELCOME SCREEN (No generic AI boxes, no blogs.rhygentech.com badge)
+  if (screen === "welcome") {
+    const recentDispatches = posts.slice(0, 2);
+
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="relative z-10 min-h-screen w-full flex flex-col bg-[#070710]/85"
+      >
+        {/* Minimal Top Header */}
+        <header className="w-full border-b border-white/[0.07]">
+          <div className="container mx-auto px-5 sm:px-8 md:px-12 max-w-[1360px] py-5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <img
+                src="/logo_square.png"
+                alt="RHYGEN"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain mix-blend-screen"
+              />
+              <span className="text-xl sm:text-2xl font-black tracking-tighter">
+                <span className="text-[#117DDE]">R</span>
+                <span className="text-white">HYGEN</span>
+              </span>
+            </div>
+
+            <a
+              href={mainSiteHomeUrl}
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[2.5px] text-white/55 hover:text-white transition-colors"
+            >
+              Main Website
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </header>
+
+        {/* Main Editorial Grid */}
+        <div className="flex-1 flex items-center">
+          <div className="container mx-auto px-5 sm:px-8 md:px-12 max-w-[1360px] py-12 md:py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              {/* Left Column: Crisp Editorial Copy & Actions */}
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                className="lg:col-span-7"
+              >
+                <div className="flex items-center gap-3 mb-6">
+                  <span className="w-8 h-[1px] bg-[#117DDE]" />
+                  <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#117DDE]">
+                    Team Publishing Desk
+                  </span>
+                </div>
+
+                <h1 className="text-[clamp(30px,4.6vw,58px)] font-black text-white tracking-tight leading-[1.06] mb-6">
+                  Write from the lab. <br />
+                  <span className="text-white/50 font-semibold">
+                    Publish straight to the road.
+                  </span>
+                </h1>
+
+                <p className="text-sm sm:text-base md:text-lg text-[#A0A8C0] font-light leading-relaxed max-w-xl mb-9">
+                  Every dyno run, HCU tuning note, and highway trial starts here. Sign in with your RHYGEN account or create one with your work email to publish articles, photos, and engineering files.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      setAuthTab("signin");
+                      setAuthError(null);
+                      setAuthInfo(null);
+                      setScreen("auth");
+                    }}
+                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(17,125,222,0.38)] transition-all cursor-pointer"
+                  >
+                    Employee Sign In
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      setAuthTab("signup");
+                      setAuthError(null);
+                      setAuthInfo(null);
+                      setScreen("auth");
+                    }}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 text-xs font-bold uppercase tracking-[2px] text-white transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-cyan" />
+                    Create Account
+                  </motion.button>
+
+                  <a
+                    href={mainSiteBlogUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold text-white/55 hover:text-cyan transition-colors"
+                  >
+                    Read Published Blog
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </motion.div>
+
+              {/* Right Column: Grounded Recent Dispatches Panel */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                className="lg:col-span-5"
+              >
+                <div className="rounded-3xl bg-[#0B0C18]/90 border border-white/10 p-6 sm:p-7 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+                  <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/10">
+                    <span className="text-[11px] font-bold uppercase tracking-[2.5px] text-white/50">
+                      Recent Team Dispatches
+                    </span>
+                    <span className="text-[11px] font-mono text-[#117DDE]">
+                      {posts.length} Published
+                    </span>
+                  </div>
+
+                  {recentDispatches.length === 0 ? (
+                    <p className="text-xs text-white/45 py-8 text-center">
+                      No dispatches published yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-4">
+                      {recentDispatches.map((post) => (
+                        <div
+                          key={post.id}
+                          className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.07]"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#117DDE]">
+                              {post.category}
+                            </span>
+                            <span className="text-[10px] font-mono text-white/40">
+                              {post.publishedAt}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-white leading-snug mb-2">
+                            {post.title}
+                          </p>
+                          <p className="text-[11px] text-white/50">
+                            {post.authorName} · {post.readTime}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/45">
+                    <span>Supports photos, PDFs & engineering data</span>
+                    <span className="text-cyan font-mono">Instant Publish</span>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // SCREEN 2: EMPLOYEE AUTHENTICATOR (SIGN IN + SIGN UP)
+  if (screen === "auth") {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="relative z-10 min-h-screen w-full flex items-center justify-center px-4 sm:px-6 py-12 bg-[#070710]/85"
+      >
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="glass-ui max-w-lg w-full rounded-3xl p-6 sm:p-8 md:p-10 border border-white/15 relative overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-3 mb-6">
+            <button
+              type="button"
+              onClick={() => setScreen(currentEmployee ? "studio" : "welcome")}
+              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[2px] text-white/55 hover:text-cyan cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              {currentEmployee ? "Back to Studio" : "Back"}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <img
+                src="/logo_square.png"
+                alt="RHYGEN"
+                className="w-6 h-6 object-contain mix-blend-screen"
+              />
+              <span className="text-sm font-black tracking-tighter">
+                <span className="text-[#117DDE]">R</span>
+                <span className="text-white">HYGEN</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 rounded-xl bg-[#117DDE]/15 border border-[#117DDE]/40 flex items-center justify-center text-[#117DDE] shrink-0">
+              {authTab === "signin" ? (
+                <KeyRound className="w-5 h-5" />
+              ) : (
+                <UserPlus className="w-5 h-5" />
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[3px] text-[#117DDE]">
+                Employee Authenticator
+              </p>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-white">
+                {authTab === "signin" ? "Sign In to Write" : "Create Work Account"}
+              </h2>
+            </div>
+          </div>
+
+          {/* Sign In / Sign Up Switcher */}
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-full bg-white/[0.04] border border-white/10 mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab("signin");
+                setAuthError(null);
+              }}
+              className={`py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                authTab === "signin"
+                  ? "bg-[#117DDE] text-white shadow-[0_0_16px_rgba(17,125,222,0.4)]"
+                  : "text-white/55 hover:text-white"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab("signup");
+                setAuthError(null);
+              }}
+              className={`py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                authTab === "signup"
+                  ? "bg-[#117DDE] text-white shadow-[0_0_16px_rgba(17,125,222,0.4)]"
+                  : "text-white/55 hover:text-white"
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
+
+          {authInfo && (
+            <p className="text-xs text-cyan bg-cyan/10 border border-cyan/25 rounded-xl px-3.5 py-2.5 mb-4">
+              {authInfo}
+            </p>
+          )}
+
+          {authTab === "signin" ? (
+            <form onSubmit={handleSignIn} className="space-y-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                  Choose Employee
+                </label>
+                <select
+                  value={authSelectedEmail}
+                  onChange={(e) => handleEmployeeSelectChange(e.target.value)}
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#117DDE]"
+                >
+                  {employees.map((emp) => (
+                    <option key={emp.email} value={emp.email} className="bg-[#0B0C18]">
+                      {emp.name} ({emp.email})
+                    </option>
+                  ))}
+                  <option value="__custom__" className="bg-[#0B0C18]">
+                    + Enter another work email...
+                  </option>
+                </select>
+              </div>
+
+              {authSelectedEmail === "__custom__" ? (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                    Work Email
+                  </label>
+                  <input
+                    type="email"
+                    value={customLoginEmail}
+                    onChange={(e) => setCustomLoginEmail(e.target.value)}
+                    placeholder="you@rhygentech.com"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                    Selected Work Email
+                  </label>
+                  <input
+                    type="email"
+                    value={authSelectedEmail}
+                    readOnly
+                    className="bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-sm text-white/75"
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                  Password or Company Passcode
+                </label>
+                <input
+                  type="password"
+                  value={authPasscode}
+                  onChange={(e) => setAuthPasscode(e.target.value)}
+                  placeholder="Enter your password or passcode"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  required
+                />
+                <p className="text-[11px] text-white/40 font-mono">
+                  Team passcode for pre-listed members: <span className="text-cyan">RHYGEN2026</span>
+                </p>
+              </div>
+
+              {authError && <p className="text-xs text-red-400 font-medium">{authError}</p>}
+
+              <motion.button
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.98 }}
+                type="submit"
+                disabled={authSubmitting}
+                className="w-full mt-2 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] disabled:opacity-60 text-xs font-black uppercase tracking-[2.5px] text-white shadow-[0_0_24px_rgba(17,125,222,0.45)] transition-all cursor-pointer"
+              >
+                {authSubmitting ? "Signing In..." : "Sign In"}
+              </motion.button>
+            </form>
+          ) : (
+            <form onSubmit={handleSignUp} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
+                    placeholder="e.g. Rohan Deshmukh"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    required
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                    Institute / Team Badge
+                  </label>
+                  <input
+                    type="text"
+                    value={signupBadge}
+                    onChange={(e) => setSignupBadge(e.target.value)}
+                    placeholder="e.g. IIT BOMBAY or RHYGEN"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                  Work Email
+                </label>
+                <input
+                  type="email"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  placeholder="yourname@rhygentech.com"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  required
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                  Your Role at RHYGEN
+                </label>
+                <input
+                  type="text"
+                  value={signupRole}
+                  onChange={(e) => setSignupRole(e.target.value)}
+                  placeholder="e.g. Power Electronics Engineer"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  required
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                  Create Password (min 6 chars)
+                </label>
+                <input
+                  type="password"
+                  value={signupPassword}
+                  onChange={(e) => setSignupPassword(e.target.value)}
+                  placeholder="Create a password"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  minLength={6}
+                  required
+                />
+              </div>
+
+              {authError && <p className="text-xs text-red-400 font-medium">{authError}</p>}
+
+              <motion.button
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.98 }}
+                type="submit"
+                disabled={authSubmitting}
+                className="w-full mt-2 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] disabled:opacity-60 text-xs font-black uppercase tracking-[2.5px] text-white shadow-[0_0_24px_rgba(17,125,222,0.45)] transition-all cursor-pointer"
+              >
+                {authSubmitting ? "Creating Account..." : "Create Account & Enter"}
+              </motion.button>
+            </form>
+          )}
+        </motion.div>
+      </motion.div>
+    );
+  }
+
+  // SCREEN 3: EMPLOYEE WRITING PORTAL (Cleaned up: removed unwanted badges, added Switch Employee & Custom Category)
+  const uploadedImages = attachments.filter((a) => a.kind === "image");
+  const uploadedFiles = attachments.filter((a) => a.kind === "file");
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      className="relative z-10 min-h-screen w-full bg-[#070710]/85 text-white"
+    >
+      {/* Clean Portal Top Header */}
+      <header className="sticky top-0 z-50 glass-header border-b border-white/10">
+        <div className="container mx-auto px-4 sm:px-6 md:px-10 max-w-[1400px] py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo_square.png"
+              alt="RHYGEN Logo"
+              className="w-9 h-9 sm:w-10 sm:h-10 object-contain mix-blend-screen"
+            />
+            <div className="text-xl sm:text-2xl font-black tracking-tighter leading-none">
+              <span className="text-[#117DDE] drop-shadow-[0_0_10px_rgba(17,125,222,0.6)]">
+                R
+              </span>
+              <span className="text-white">HYGEN</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {currentEmployee && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10">
+                {currentEmployee.image ? (
+                  <img
+                    src={currentEmployee.image}
+                    alt={currentEmployee.name}
+                    className="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#117DDE]/30 flex items-center justify-center text-[10px] font-black">
+                    {currentEmployee.name.charAt(0)}
+                  </div>
+                )}
+                <span className="text-xs font-semibold text-white">{currentEmployee.name}</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSwitchEmployee}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-[11px] sm:text-xs font-semibold text-white/80 hover:text-white transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#117DDE]" />
+              Switch Employee
+            </button>
+
+            <a
+              href={mainSiteBlogUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-cyan transition-colors"
+            >
+              View Blog
+              <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            </a>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/5 hover:bg-red-500/15 border border-white/10 hover:border-red-500/40 text-[11px] sm:text-xs font-semibold text-white/70 hover:text-red-300 transition-colors cursor-pointer"
+              title="Sign out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Two-Column Portal Body */}
+      <main className="container mx-auto px-4 sm:px-6 md:px-10 max-w-[1400px] py-6 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+          {/* Left 7 Columns: Employee Blog Composer */}
+          <section className="lg:col-span-7 !min-h-0 !p-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 md:p-9 border border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[#117DDE] text-[11px] font-bold uppercase tracking-[2.5px] mb-1">
+                  <UserCheck className="w-4 h-4" />
+                  Posting as {currentEmployee?.name}
+                </div>
+                <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+                  Write & Publish a Blog Post
+                </h1>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPreviewMode((v) => !v)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                  previewMode
+                    ? "bg-cyan/15 border-cyan/50 text-cyan"
+                    : "bg-white/5 border-white/15 text-white/70 hover:text-white"
+                }`}
+              >
+                {previewMode ? (
+                  <>
+                    <PenLine className="w-3.5 h-3.5" />
+                    Back to Editor
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    Preview
+                  </>
+                )}
+              </button>
+            </div>
+
+            {previewMode ? (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/30">
+                    {resolvedCategory || "Uncategorized"}
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-[11px] font-mono text-cyan bg-cyan/10 border border-cyan/20">
+                    {tag.trim() || "Team Update"}
+                  </span>
+                  <span className="text-xs font-mono text-white/50">
+                    {estimateReadTime(content || "preview")}
+                  </span>
+                </div>
+
+                <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white leading-tight">
+                  {title.trim() || "Your Blog Title Will Appear Here"}
+                </h2>
+
+                {uploadedImages.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {uploadedImages.map((img) => (
+                      <div
+                        key={img.id}
+                        className="rounded-xl overflow-hidden border border-white/10 bg-black/40 p-1.5 flex items-center justify-center"
+                      >
+                        <img
+                          src={resolveMediaUrl(img.url)}
+                          alt={img.name}
+                          className="w-full max-h-48 object-contain rounded-lg"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-3 py-4 border-y border-white/10">
+                  {currentEmployee?.image ? (
+                    <img
+                      src={currentEmployee.image}
+                      alt={currentEmployee.name}
+                      className="w-10 h-10 rounded-full object-cover border border-white/20"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-[#117DDE]/20 border border-[#117DDE]/40 flex items-center justify-center text-sm font-black">
+                      {currentEmployee?.name.charAt(0)}
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-sm font-bold text-white">{currentEmployee?.name}</p>
+                    <p className="text-xs text-[#A0A8C0]">{currentEmployee?.role}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4 text-[#CBD2E6] text-sm sm:text-base leading-relaxed font-light min-h-[140px]">
+                  {(content.trim() || "Start writing your article to preview it here...")
+                    .split(/\n\s*\n/)
+                    .map((para, i) => (
+                      <p key={i} className="whitespace-pre-line">
+                        {para}
+                      </p>
+                    ))}
+                </div>
+
+                {uploadedFiles.length > 0 && (
+                  <div className="pt-4 border-t border-white/10">
+                    <p className="text-xs font-bold uppercase tracking-wider text-white/50 mb-2.5">
+                      Shared Files
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {uploadedFiles.map((file) => (
+                        <div
+                          key={file.id}
+                          className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] border border-white/10"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <FileText className="w-4 h-4 text-[#117DDE] shrink-0" />
+                            <span className="text-xs text-white truncate">{file.name}</span>
+                          </div>
+                          <span className="text-[10px] font-mono text-white/45 shrink-0">
+                            {formatFileSize(file.size)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handlePublish} className="space-y-4 sm:space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                      Category
+                    </label>
+                    <select
+                      value={selectedCategory}
+                      onChange={(e) => setSelectedCategory(e.target.value)}
+                      className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#117DDE]"
+                    >
+                      {DEFAULT_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat} className="bg-[#0B0C18]">
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="__custom__" className="bg-[#0B0C18]">
+                        + Custom Category...
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                      Topic Tag
+                    </label>
+                    <input
+                      type="text"
+                      value={tag}
+                      onChange={(e) => setTag(e.target.value)}
+                      placeholder="e.g. Dyno Test, HCU v2.4"
+                      className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    />
+                  </div>
+                </div>
+
+                {selectedCategory === "__custom__" && (
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                      Custom Category Name
+                    </label>
+                    <input
+                      type="text"
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      placeholder="Write your own category (e.g. Thermal Engineering, Fleet Pilots)"
+                      className="bg-white/5 border border-[#117DDE]/50 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                    Blog Title
+                  </label>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Dyno Results on Tata Ace Architecture 2.0"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    required
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                    Short Summary (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={excerpt}
+                    onChange={(e) => setExcerpt(e.target.value)}
+                    placeholder="One-line takeaway shown on the blog card..."
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
+                      Article Content
+                    </label>
+                    <span className="text-[11px] font-mono text-cyan">
+                      {estimateReadTime(content)}
+                    </span>
+                  </div>
+                  <textarea
+                    rows={7}
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    placeholder="Write your full engineering note, road-test findings, or announcement. Separate paragraphs with a blank line."
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE] resize-y leading-relaxed"
+                    required
+                  />
+                </div>
+
+                {/* Image & File Sharing Dropzone */}
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-dashed border-white/20 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[2px] text-white flex items-center gap-2">
+                        <Paperclip className="w-3.5 h-3.5 text-cyan" />
+                        Images & File Sharing
+                      </p>
+                      <p className="text-[11px] text-white/45 mt-0.5">
+                        Attach photos or share PDFs, CSV logs, docs, ZIP, MP4 (up to 15 MB each)
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => handleFilesSelected(e.target.files)}
+                      />
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.mp4,.ppt,.pptx"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => handleFilesSelected(e.target.files)}
+                      />
+
+                      <button
+                        type="button"
+                        disabled={uploadingFiles}
+                        onClick={() => imageInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#117DDE]/15 hover:bg-[#117DDE]/25 border border-[#117DDE]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5 text-[#117DDE]" />
+                        Add Images
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={uploadingFiles}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <FileUp className="w-3.5 h-3.5 text-cyan" />
+                        Share Files
+                      </button>
+                    </div>
+                  </div>
+
+                  {uploadingFiles && (
+                    <p className="text-xs font-mono text-cyan">Uploading attachments...</p>
+                  )}
+
+                  {uploadedImages.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {uploadedImages.map((img) => (
+                        <div
+                          key={img.id}
+                          className="relative group rounded-xl overflow-hidden border border-white/15 bg-black/40"
+                        >
+                          <img
+                            src={resolveMediaUrl(img.url)}
+                            alt={img.name}
+                            className="w-full h-24 object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAttachment(img.id)}
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center opacity-85 hover:bg-red-500 cursor-pointer"
+                            title="Remove image"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                          <p className="px-2 py-1 text-[10px] text-white/75 truncate">
+                            {img.name}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {uploadedFiles.length > 0 && (
+                    <div className="space-y-2">
+                      {uploadedFiles.map((file) => (
+                        <div
+                          key={file.id}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <FileText className="w-4 h-4 text-cyan shrink-0" />
+                            <span className="text-xs text-white truncate">{file.name}</span>
+                            <span className="text-[10px] font-mono text-white/45 shrink-0">
+                              ({formatFileSize(file.size)})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAttachment(file.id)}
+                            className="text-white/50 hover:text-red-400 cursor-pointer"
+                            title="Remove file"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {formError && <p className="text-xs text-red-400 font-medium">{formError}</p>}
+
+                <div className="flex flex-wrap items-center justify-end gap-4 pt-2">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    type="submit"
+                    disabled={submitting || uploadingFiles}
+                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] disabled:opacity-60 text-xs font-black uppercase tracking-[2px] text-white shadow-[0_0_24px_rgba(17,125,222,0.45)] transition-all cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {submitting ? "Publishing..." : "Publish Post"}
+                  </motion.button>
+                </div>
+              </form>
+            )}
+          </section>
+
+          {/* Right 5 Columns: Published Posts Manager */}
+          <section className="lg:col-span-5 !min-h-0 !p-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 border border-white/10">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-white">
+                  Published Posts ({posts.length})
+                </h2>
+                <p className="text-xs text-[#A0A8C0]">
+                  Tap any post to preview or delete
+                </p>
+              </div>
+            </div>
+
+            <div className="relative mb-5">
+              <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter published posts..."
+                className="w-full bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#117DDE]"
+              />
+            </div>
+
+            {loadingPosts ? (
+              <p className="text-xs font-mono text-white/50 py-10 text-center">
+                Loading published posts...
+              </p>
+            ) : filteredPosts.length === 0 ? (
+              <p className="text-xs text-white/50 py-10 text-center">
+                No matching posts found.
+              </p>
+            ) : (
+              <div className="space-y-3 max-h-[660px] overflow-y-auto pr-1">
+                <AnimatePresence mode="popLayout">
+                  {filteredPosts.map((post) => (
+                    <motion.div
+                      layout
+                      key={post.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      onClick={() => setInspectPost(post)}
+                      className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-[#117DDE]/45 transition-all cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#117DDE] truncate">
+                          {post.category}
+                        </span>
+                        <span className="text-[10px] font-mono text-white/45 flex items-center gap-1 shrink-0">
+                          <Clock className="w-3 h-3 text-cyan" />
+                          {post.publishedAt}
+                        </span>
+                      </div>
+
+                      <h3 className="text-sm font-bold text-white leading-snug mb-2 group-hover:text-cyan transition-colors">
+                        {post.title}
+                      </h3>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-white/55">
+                        <span>
+                          By <strong className="text-white/85">{post.authorName}</strong>
+                        </span>
+                        <div className="flex items-center gap-3">
+                          {post.attachments.length > 0 && (
+                            <span className="inline-flex items-center gap-1 text-cyan">
+                              <Paperclip className="w-3 h-3" />
+                              {post.attachments.length}
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1">
+                            <Heart className="w-3 h-3 text-[#117DDE]" />
+                            {post.likes}
+                          </span>
+                        </div>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+
+      {/* Inspect / Delete Post Modal */}
+      <AnimatePresence>
+        {inspectPost && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              setInspectPost(null);
+              setConfirmDeleteId(null);
+            }}
+            className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-xl flex items-center justify-center p-3 sm:p-5 md:p-8"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.97 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[#0B0C18] border border-white/15 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-9 relative"
+            >
+              <button
+                onClick={() => {
+                  setInspectPost(null);
+                  setConfirmDeleteId(null);
+                }}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2.5 mb-4 pr-10">
+                <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/30">
+                  {inspectPost.category}
+                </span>
+                <span className="text-xs font-mono text-white/45">
+                  {inspectPost.publishedAt} · {inspectPost.readTime}
+                </span>
+              </div>
+
+              <h2 className="text-xl sm:text-2xl font-extrabold text-white mb-5">
+                {inspectPost.title}
+              </h2>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-white/10">
+                <div>
+                  <p className="text-sm font-bold text-white">{inspectPost.authorName}</p>
+                  <p className="text-xs text-[#A0A8C0]">{inspectPost.authorRole}</p>
+                </div>
+
+                {confirmDeleteId === inspectPost.id ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleDelete(inspectPost.id)}
+                      className="px-3.5 py-2 rounded-full bg-red-500/20 border border-red-500/50 text-red-300 text-xs font-bold hover:bg-red-500/30 cursor-pointer"
+                    >
+                      Confirm Delete
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="px-3 py-2 rounded-full bg-white/5 text-white/60 text-xs hover:text-white cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDeleteId(inspectPost.id)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 border border-white/10 text-xs text-white/60 hover:text-red-400 hover:border-red-400/40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Post
+                  </button>
+                )}
+              </div>
+
+              {inspectPost.attachments.some((a) => a.kind === "image") && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                  {inspectPost.attachments
+                    .filter((a) => a.kind === "image")
+                    .map((img) => (
+                      <div
+                        key={img.id}
+                        className="rounded-xl overflow-hidden border border-white/10 bg-black/40 p-1.5 flex items-center justify-center"
+                      >
+                        <img
+                          src={resolveMediaUrl(img.url)}
+                          alt={img.name}
+                          className="w-full max-h-52 object-contain rounded-lg"
+                        />
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              <div className="space-y-4 text-[#CBD2E6] text-sm sm:text-base leading-relaxed font-light">
+                {inspectPost.content.split(/\n\s*\n/).map((para, idx) => (
+                  <p key={idx} className="whitespace-pre-line">
+                    {para}
+                  </p>
+                ))}
+              </div>
+
+              {inspectPost.attachments.some((a) => a.kind === "file") && (
+                <div className="mt-6 pt-5 border-t border-white/10 space-y-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-white/50">
+                    Shared Files
+                  </p>
+                  {inspectPost.attachments
+                    .filter((a) => a.kind === "file")
+                    .map((file) => (
+                      <a
+                        key={file.id}
+                        href={resolveMediaUrl(file.url)}
+                        download={file.name}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#117DDE]/50"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileText className="w-4 h-4 text-[#117DDE] shrink-0" />
+                          <span className="text-xs text-white truncate">{file.name}</span>
+                          <span className="text-[10px] font-mono text-white/45 shrink-0">
+                            ({formatFileSize(file.size)})
+                          </span>
+                        </div>
+                        <Download className="w-4 h-4 text-cyan shrink-0" />
+                      </a>
+                    ))}
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[250] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 px-4 sm:px-5 py-3 rounded-2xl bg-[#0F1020] border border-[#117DDE]/60 text-xs sm:text-sm text-white font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

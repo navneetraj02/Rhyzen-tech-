@@ -59,7 +59,7 @@ const PARTS: Record<PartId, PartInfo> = {
     id: "motor",
     name: "Permanent-Magnet Electric Motor",
     tag: "TORQUE ASSIST",
-    color: "#5B4EE8",
+    color: "#117DDE",
     icon: <Zap className="w-5 h-5" />,
     intro:
       "Instant torque exactly when the truck needs it most — pulling away from a traffic light, climbing a ghat, or overtaking on a state highway. The motor is what turns a diesel truck into a hybrid one.",

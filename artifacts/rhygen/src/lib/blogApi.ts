@@ -1,0 +1,288 @@
+export type BlogCategory = string;
+
+export interface BlogAttachment {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  size: number;
+  kind: "image" | "file";
+}
+
+export interface BlogPost {
+  id: string;
+  slug?: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  category: BlogCategory;
+  authorName: string;
+  authorRole: string;
+  authorImage?: string | null;
+  authorBadge?: string;
+  tag: string;
+  attachments: BlogAttachment[];
+  publishedAt: string;
+  readTime: string;
+  likes: number;
+  isCustom?: boolean;
+}
+
+export interface CreateBlogPayload {
+  title: string;
+  excerpt?: string;
+  content: string;
+  category: BlogCategory;
+  authorName: string;
+  authorRole: string;
+  authorImage?: string | null;
+  authorBadge?: string;
+  tag?: string;
+  attachments?: BlogAttachment[];
+}
+
+export interface AuthenticatedEmployee {
+  id?: string;
+  name: string;
+  email: string;
+  role: string;
+  badge: string;
+  image?: string | null;
+  hasPassword?: boolean;
+}
+
+export interface EmployeeAuthResponse {
+  token: string;
+  employee: AuthenticatedEmployee;
+}
+
+const API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") || "";
+
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
+export function resolveMediaUrl(url: string): string {
+  if (!url) return url;
+  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
+    return url;
+  }
+  if (url.startsWith("/api/")) {
+    return apiUrl(url);
+  }
+  return url;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export async function fetchEmployees(): Promise<AuthenticatedEmployee[]> {
+  const res = await fetch(apiUrl("/api/employees"));
+  if (!res.ok) {
+    throw new Error(`Failed to fetch employees (${res.status})`);
+  }
+  const data = (await res.json()) as { employees: AuthenticatedEmployee[] };
+  return data.employees;
+}
+
+export async function registerEmployeeAccount(payload: {
+  name: string;
+  email: string;
+  role: string;
+  badge?: string;
+  password: string;
+}): Promise<EmployeeAuthResponse> {
+  const res = await fetch(apiUrl("/api/auth/signup"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Sign up failed (${res.status})`);
+  }
+  return (await res.json()) as EmployeeAuthResponse;
+}
+
+export async function authenticateEmployee(payload: {
+  email: string;
+  passcode: string;
+  name?: string;
+  role?: string;
+  badge?: string;
+  image?: string | null;
+}): Promise<EmployeeAuthResponse> {
+  const res = await fetch(apiUrl("/api/auth/employee"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Authentication failed (${res.status})`);
+  }
+  return (await res.json()) as EmployeeAuthResponse;
+}
+
+export async function verifyEmployeeSession(token: string): Promise<AuthenticatedEmployee | null> {
+  const res = await fetch(apiUrl("/api/auth/session"), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { authenticated: boolean; employee?: AuthenticatedEmployee };
+  return data.authenticated && data.employee ? data.employee : null;
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadBlogAttachment(file: File, token: string): Promise<BlogAttachment> {
+  const dataBase64 = await readFileAsBase64(file);
+  const res = await fetch(apiUrl("/api/blogs/upload"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      fileName: file.name,
+      mimeType: file.type || "application/octet-stream",
+      dataBase64,
+    }),
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Failed to upload ${file.name}`);
+  }
+  const data = (await res.json()) as { attachment: BlogAttachment };
+  return data.attachment;
+}
+
+export async function fetchBlogPosts(): Promise<BlogPost[]> {
+  const res = await fetch(apiUrl("/api/blogs"));
+  if (!res.ok) {
+    throw new Error(`Failed to fetch blogs (${res.status})`);
+  }
+  const data = (await res.json()) as { posts: BlogPost[] };
+  return data.posts.map((p) => ({
+    ...p,
+    attachments: Array.isArray(p.attachments) ? p.attachments : [],
+  }));
+}
+
+export async function publishBlogPost(
+  payload: CreateBlogPayload,
+  token: string,
+): Promise<BlogPost> {
+  const res = await fetch(apiUrl("/api/blogs"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Failed to publish blog (${res.status})`);
+  }
+  const data = (await res.json()) as { post: BlogPost };
+  return data.post;
+}
+
+export async function toggleLikeBlogPostApi(id: string, delta: 1 | -1): Promise<BlogPost> {
+  const res = await fetch(apiUrl(`/api/blogs/${encodeURIComponent(id)}/like`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ delta }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to update like (${res.status})`);
+  }
+  const data = (await res.json()) as { post: BlogPost };
+  return data.post;
+}
+
+export async function deleteBlogPostApi(id: string, token: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/blogs/${encodeURIComponent(id)}`), {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Failed to delete post (${res.status})`);
+  }
+}
+
+export interface BlogStreamHandlers {
+  onConnected?: () => void;
+  onCreated?: (post: BlogPost) => void;
+  onUpdated?: (post: BlogPost) => void;
+  onDeleted?: (id: string) => void;
+  onError?: () => void;
+}
+
+export function connectBlogStream(handlers: BlogStreamHandlers): () => void {
+  if (typeof EventSource === "undefined") {
+    return () => {};
+  }
+
+  const es = new EventSource(apiUrl("/api/blogs/stream"));
+
+  es.addEventListener("connected", () => {
+    handlers.onConnected?.();
+  });
+
+  es.addEventListener("post_created", (event) => {
+    try {
+      const payload = JSON.parse((event as MessageEvent).data) as { post: BlogPost };
+      handlers.onCreated?.({
+        ...payload.post,
+        attachments: Array.isArray(payload.post.attachments) ? payload.post.attachments : [],
+      });
+    } catch {
+      // ignore malformed SSE payload
+    }
+  });
+
+  es.addEventListener("post_updated", (event) => {
+    try {
+      const payload = JSON.parse((event as MessageEvent).data) as { post: BlogPost };
+      handlers.onUpdated?.({
+        ...payload.post,
+        attachments: Array.isArray(payload.post.attachments) ? payload.post.attachments : [],
+      });
+    } catch {
+      // ignore
+    }
+  });
+
+  es.addEventListener("post_deleted", (event) => {
+    try {
+      const payload = JSON.parse((event as MessageEvent).data) as { id: string };
+      handlers.onDeleted?.(payload.id);
+    } catch {
+      // ignore
+    }
+  });
+
+  es.onerror = () => {
+    handlers.onError?.();
+  };
+
+  return () => {
+    es.close();
+  };
+}

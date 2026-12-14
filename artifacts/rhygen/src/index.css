@@ -3,15 +3,20 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@theme {
+  --color-violet: #117DDE;
+  --color-cyan: #00E5FF;
+}
+
 :root {
   --background: 240 39% 5%; /* #070710 */
   --foreground: 0 0% 100%; /* #FFFFFF */
-  --primary: 245 78% 61%; /* #5B4EE8 - Electric Violet */
+  --primary: 208 86% 47%; /* #117DDE - Brand Blue */
   --secondary: 186 100% 50%; /* #00E5FF - Cool Cyan */
   --accent-amber: 38 92% 50%; /* Amber for energy */
   --muted: 240 41% 7%;
   --muted-foreground: 225 20% 69%;
-  --border: 245 78% 61% / 0.15;
+  --border: 208 86% 47% / 0.15;
   --radius: 1.5rem;
 }
 
@@ -41,7 +46,7 @@
 
   /* Custom selection */
   ::selection {
-    background: #5B4EE8;
+    background: #117DDE;
     color: white;
   }
 
@@ -73,7 +78,7 @@
 .glass-ui {
   background: rgba(15, 16, 32, 0.4);
   backdrop-filter: blur(24px);
-  border: 1px solid rgba(91, 78, 232, 0.15);
+  border: 1px solid rgba(17, 125, 222, 0.15);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
 }
 
@@ -92,13 +97,13 @@
 }
 
 .text-cyan { color: #00E5FF; }
-.text-violet { color: #5B4EE8; }
+.text-violet { color: #117DDE; }
 
 .heading-massive {
-  font-size: clamp(48px, 12vw, 160px);
+  font-size: clamp(32px, 5.5vw, 72px);
   font-weight: 800;
-  line-height: 0.85;
-  letter-spacing: -0.05em;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
 }
 
 .label-caps {

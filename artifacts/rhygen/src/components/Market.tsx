@@ -37,7 +37,7 @@ export function Market() {
         
         <div className="flex flex-col items-center mb-20 text-center">
           <SlideReveal direction="left" className="heading-massive text-white">NATIONAL</SlideReveal>
-          <SlideReveal direction="right" className="heading-massive text-cyan" delay={0.2}>RELEVANCE.</SlideReveal>
+          <SlideReveal direction="right" className="heading-massive text-cyan" delay={0.2}>RELEVANCE</SlideReveal>
         </div>
 
         {/* Full-width Widescreen Cinematic Video */}
@@ -54,7 +54,7 @@ export function Market() {
               preload="auto"
               className="w-full h-full object-cover rounded-2xl"
             >
-              <source src="/exploded_truck.mp4" type="video/mp4" />
+              <source src="/rhygen_showcase.mp4" type="video/mp4" />
               Your browser does not support the video tag.
             </video>
             

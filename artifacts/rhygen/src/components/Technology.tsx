@@ -17,14 +17,14 @@ export function Technology() {
         style={{ opacity }}
         className="max-w-[1440px] w-full px-6 relative z-10"
       >
-        <div className="flex flex-col items-center text-center mb-32">
+        <div className="flex flex-col items-center text-center mb-20">
           <SectionReveal>
             <motion.div className="label-caps text-violet mb-8">Intelligence Layer</motion.div>
           </SectionReveal>
           
           <div className="flex flex-col items-center mb-12">
             <SlideReveal direction="left" className="heading-massive text-white">AI DRIVEN</SlideReveal>
-            <SlideReveal direction="right" className="heading-massive text-cyan" delay={0.2}>CONTROL.</SlideReveal>
+            <SlideReveal direction="right" className="heading-massive text-cyan" delay={0.2}>CONTROL</SlideReveal>
           </div>
 
           <SectionReveal delay={0.4} className="text-[24px] text-[#A0A8C0] font-light max-w-3xl leading-relaxed justify-center">

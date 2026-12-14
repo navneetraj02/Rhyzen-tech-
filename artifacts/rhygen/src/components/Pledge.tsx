@@ -54,10 +54,10 @@ export function Pledge() {
                 <span className="text-[11px] font-black text-cyan tracking-[8px] uppercase drop-shadow-[0_0_8px_rgba(0,229,255,0.5)]">The Rhygen Pledge</span>
               </motion.div>
 
-              <h3 className="text-[clamp(28px,4.5vw,56px)] font-bold text-white leading-[1.15] mb-20 tracking-tighter">
+              <h3 className="text-[clamp(22px,3.2vw,42px)] font-bold text-white leading-[1.2] mb-16 tracking-tighter">
                 For every truck we ship, we commit to one promise:{" "}
                 <span className="relative inline-block mt-4 group">
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00E5FF] via-[#7C6CFF] to-[#00E5FF] bg-[length:200%_auto] animate-gradient-x font-black italic">
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00E5FF] via-[#117DDE] to-[#00E5FF] bg-[length:200%_auto] animate-gradient-x font-black italic">
                     a cleaner breath, a kinder climate, and a better tomorrow
                   </span>
                   {/* Neon Underline Pulse */}
@@ -68,7 +68,7 @@ export function Pledge() {
                   />
                 </span>
                 <br />
-                for the people who keep India moving.
+                for the people who keep India moving
               </h3>
 
               <div className="flex items-center justify-between">

@@ -1,50 +1,8 @@
 import { motion } from "framer-motion";
+import { teamMembers } from "../data/team";
 
 export function Team() {
-  const members = [
-    { 
-      name: "Aditya Anand",
-      role: "Co-Founder · Electrical Systems & Business", 
-      background: "B.Tech + M.Tech EE, IIT Bombay '26", 
-      badge: "IIT BOMBAY",
-      image: "/aditya.png"
-    },
-    { 
-      name: "Sajal Deolikar",
-      role: "Co-Founder · Embedded Systems & Algorithms", 
-      background: "B.Tech EE, IIT Bombay '25", 
-      badge: "IIT BOMBAY",
-      image: "/sajal.png"
-    },
-    { 
-      name: "Sannidhya Kaushal",
-      role: "Co-Founder · Mechanical Design & Vehicle Integration", 
-      background: "B.Tech EE, IIT Bombay '25", 
-      badge: "IIT BOMBAY",
-      image: "/sannidhya.jpg"
-    },
-    { 
-      name: "Devyanee Mundhe",
-      role: "Founding Team · Strategy Head", 
-      background: "Philosophy Hons, LSR '25", 
-      badge: "LSR",
-      image: "/devyanee.jpg"
-    },
-    { 
-      name: "Divakar Kumar",
-      role: "Founding Team · Operations Head", 
-      background: "B.Tech Civil, IIT Bombay '26", 
-      badge: "IIT BOMBAY",
-      image: "/divakar.jpg"
-    },
-    { 
-      name: "Kshitij Vaze",
-      role: "Founding Team · Embedded Engineer", 
-      background: "B.Tech EnTC PCCOE '25", 
-      badge: "PCCOE",
-      image: "/kshitij.jpg"
-    },
-  ];
+  const members = teamMembers;
 
   return (
     <section id="team" className="min-h-screen flex flex-col items-center justify-center py-40 bg-transparent">
@@ -58,9 +16,9 @@ export function Team() {
           The strike team
         </motion.div>
         
-        <h2 className="text-[clamp(40px,6vw,100px)] font-black text-center text-white mb-32 tracking-tighter uppercase leading-[0.9]">
+        <h2 className="text-[clamp(30px,4.5vw,64px)] font-black text-center text-white mb-24 tracking-tighter uppercase leading-[0.95]">
           CORE <br/>
-          <span className="text-violet">ARCHITECTS.</span>
+          <span className="text-violet">ARCHITECTS</span>
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12 w-full max-w-[1200px]">
@@ -80,6 +38,7 @@ export function Team() {
                   <img 
                     src={member.image} 
                     alt={member.name}
+                    style={member.objectPosition ? { objectPosition: member.objectPosition } : undefined}
                     className="w-full h-full object-cover grayscale brightness-75 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000 ease-out scale-110 group-hover:scale-100"
                   />
                   {/* Cinematic Overlays */}

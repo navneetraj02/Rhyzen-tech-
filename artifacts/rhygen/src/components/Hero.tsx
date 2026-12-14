@@ -31,17 +31,17 @@ export function Hero() {
           </motion.div>
         </SectionReveal>
 
-        <div className="flex flex-col items-center mb-12">
-          <CharReveal className="text-[clamp(28px,5.5vw,70px)] font-extrabold tracking-tighter text-white uppercase leading-[0.85]" delay={0.5}>
+        <div className="flex flex-col items-center mb-10">
+          <CharReveal className="text-[clamp(22px,4.2vw,54px)] font-extrabold tracking-tighter text-white uppercase leading-[0.95]" delay={0.5}>
             CARBON NEGATIVE
           </CharReveal>
-          <CharReveal className="text-[clamp(28px,5.5vw,70px)] font-extrabold tracking-tighter text-violet uppercase leading-[0.85] mt-2 md:mt-4" delay={1.2}>
-            HYBRID POWERTRAIN.
+          <CharReveal className="text-[clamp(22px,4.2vw,54px)] font-extrabold tracking-tighter text-violet uppercase leading-[0.95] mt-2 md:mt-3" delay={1.2}>
+            HYBRID POWERTRAIN
           </CharReveal>
         </div>
 
         <WordReveal 
-          className="text-[clamp(18px,2vw,24px)] text-[#A0A8C0] font-light max-w-2xl leading-relaxed mb-16 justify-center"
+          className="text-[clamp(16px,1.6vw,20px)] text-[#A0A8C0] font-light max-w-2xl leading-relaxed mb-12 justify-center"
           delay={2.5}
         >
           Built for India's freight future. We are building the bridge between diesel dependence and sustainable freight.

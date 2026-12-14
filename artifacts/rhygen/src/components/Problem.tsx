@@ -28,8 +28,8 @@ export function Problem() {
           <motion.div className="label-caps text-violet mb-8">The systemic challenge</motion.div>
         </SlideReveal>
         
-        <SlideReveal direction="left" delay={0.2} className="text-[clamp(40px,6vw,80px)] font-bold text-center text-white mb-24 leading-tight justify-center">
-          Current alternatives fail in practice. Commercial trucking needs a realistic transition.
+        <SlideReveal direction="left" delay={0.2} className="text-[clamp(24px,3.5vw,46px)] font-bold text-center text-white mb-20 leading-tight justify-center">
+          Where EVs fall short, hybrid trucks keep going
         </SlideReveal>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-16 w-full">
@@ -40,7 +40,7 @@ export function Problem() {
                   initial={{ filter: "blur(10px)", scale: 0.5 }}
                   whileInView={{ filter: "blur(0px)", scale: 1 }}
                   transition={{ duration: 1, delay: i * 0.2 + 0.5 }}
-                  className="text-[clamp(60px,8vw,100px)] font-black text-white leading-none mb-4"
+                  className="text-[clamp(44px,6vw,72px)] font-black text-white leading-none mb-4"
                 >
                   {stat.value}
                 </motion.div>

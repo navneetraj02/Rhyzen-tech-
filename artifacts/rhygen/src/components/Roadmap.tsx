@@ -22,7 +22,7 @@ const milestones = [
     title: "Architecture 2.0 Progress",
     text: "Dual power-split refinement, control system development, and shift to Pune's automotive hub. Refining control algorithm mapping in Simulink.",
     status: "IN PROGRESS",
-    color: "#5B4EE8",
+    color: "#117DDE",
     highlights: [
       { label: "AI Control Loop", value: "Active" },
       { label: "HCU Response Time", value: "92%" }
@@ -35,7 +35,7 @@ const milestones = [
     title: "Automotive Prototype 2.0",
     text: "Improved HCU, structural packaging, vehicle integration, and validation preparation. Engineering enclosures for commercial-grade validation.",
     status: "Q3 2026",
-    color: "#7C6CFF",
+    color: "#117DDE",
     highlights: [
       { label: "Battery size", value: "80% Smaller" },
       { label: "Case rating", value: "IP67 Hardened" }
@@ -61,7 +61,7 @@ const milestones = [
     title: "OEM Engagement",
     text: "Initiating co-development technical integration reviews for factory-fit designs. Presenting cost-benefit telemetry models to major CV manufacturers.",
     status: "2027 STRATEGY",
-    color: "#5B4EE8",
+    color: "#117DDE",
     highlights: [
       { label: "Integration", value: "B2B Factory" },
       { label: "Connects", value: "Tier-1 Suppliers" }
@@ -74,7 +74,7 @@ const milestones = [
     title: "Certification & Validation",
     text: "Undergoing formal certification and homologation safety testing. Completing structural safety and electromagnetic checks.",
     status: "Q1 2027",
-    color: "#7C6CFF",
+    color: "#117DDE",
     highlights: [
       { label: "Certification", value: "ARAI Approvals" },
       { label: "Standards", value: "AIS-028" }
@@ -224,8 +224,8 @@ export function Roadmap() {
         {/* Static Header */}
         <div className="max-w-[1440px] mx-auto px-6 w-full text-center mb-4 shrink-0 relative z-20">
           <div className="label-caps text-cyan mb-2">The Strategic Journey</div>
-          <h2 className="text-[clamp(32px,5vw,64px)] font-black text-white uppercase tracking-tighter">
-            THE <span className="text-violet">ROADMAP.</span>
+          <h2 className="text-[clamp(26px,4vw,48px)] font-black text-white uppercase tracking-tighter">
+            THE <span className="text-violet">ROADMAP</span>
           </h2>
         </div>
 
@@ -261,7 +261,7 @@ export function Roadmap() {
               <defs>
                 <linearGradient id="roadmap-grad" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#00E5FF" />
-                  <stop offset="50%" stopColor="#5B4EE8" />
+                  <stop offset="50%" stopColor="#117DDE" />
                   <stop offset="100%" stopColor="#00E5FF" />
                 </linearGradient>
               </defs>

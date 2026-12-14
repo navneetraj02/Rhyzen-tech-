@@ -123,7 +123,7 @@ function useMaterials() {
       envMapIntensity: 1.3,
     });
     const accentPaint = new THREE.MeshPhysicalMaterial({
-      color: "#5B4EE8",
+      color: "#117DDE",
       map: wearMap ?? undefined,
       metalness: 0.5,
       roughness: 0.35,
@@ -203,8 +203,8 @@ function useMaterials() {
       roughness: 0.25,
     });
     const violetGlow = new THREE.MeshStandardMaterial({
-      color: "#5B4EE8",
-      emissive: "#5B4EE8",
+      color: "#117DDE",
+      emissive: "#117DDE",
       emissiveIntensity: 0.5,
       metalness: 0.6,
       roughness: 0.3,
@@ -658,7 +658,7 @@ function HeavyTruck({
           />
           <Hotspot
             position={[0, -0.4, -2.0]}
-            color="#5B4EE8"
+            color="#117DDE"
             label="Electric Motor"
             partId="motor"
             onClick={onPartClick}
@@ -978,7 +978,7 @@ export function TruckModel({
           visible={exploded}
           position={[0, -0.4, -1.9]}
           label="Permanent-Magnet Electric Motor"
-          labelColor="#5B4EE8"
+          labelColor="#117DDE"
         >
           <ElectricMotor mats={mats} />
         </PartGroup>

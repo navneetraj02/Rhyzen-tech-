@@ -1,11 +1,9 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { 
   Environment, 
-  Float, 
   Stars, 
   Sparkles, 
-  ContactShadows, 
-  MeshDistortMaterial
+  ContactShadows
 } from "@react-three/drei";
 import { Suspense, useRef, useMemo } from "react";
 import * as THREE from "three";
@@ -28,7 +26,7 @@ function SpeedRays() {
       pos[i * 3 + 1] = (Math.random() - 0.5) * 30;
       pos[i * 3 + 2] = Math.random() * -100;
       
-      const c = new THREE.Color(Math.random() > 0.5 ? "#5B4EE8" : "#00E5FF");
+      const c = new THREE.Color(Math.random() > 0.5 ? "#117DDE" : "#00E5FF");
       col[i * 3] = c.r;
       col[i * 3 + 1] = c.g;
       col[i * 3 + 2] = c.b;
@@ -77,49 +75,6 @@ function SpeedRays() {
   );
 }
 
-// Abstract Hybrid Core
-function HybridCore({ scrollProgress }: { scrollProgress: MotionValue<number> }) {
-  const meshRef = useRef<THREE.Group>(null);
-  
-  useFrame(() => {
-    if (meshRef.current) {
-      const v = scrollProgress.get();
-      let s = 0;
-      if (v < 0.05) s = 1 + (v / 0.05) * 0.2;
-      else if (v < 0.1) s = 1.2 * (1 - (v - 0.05) / 0.05);
-      
-      meshRef.current.scale.setScalar(s);
-      meshRef.current.position.y = v < 0.05 ? (v / 0.05) * 2 : 2;
-      meshRef.current.rotation.z += 0.005;
-      meshRef.current.rotation.y += 0.002;
-      meshRef.current.visible = s > 0.01;
-    }
-  });
-
-  return (
-    <group ref={meshRef}>
-      <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
-        <mesh>
-          <icosahedronGeometry args={[1, 4]} />
-          <MeshDistortMaterial 
-            color="#5B4EE8" 
-            speed={2} 
-            distort={0.3} 
-            emissive="#5B4EE8" 
-            emissiveIntensity={0.5} 
-            metalness={0.9}
-            roughness={0.1}
-          />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.5, 0.01, 16, 100]} />
-          <meshStandardMaterial color="#00E5FF" emissive="#00E5FF" emissiveIntensity={2} />
-        </mesh>
-      </Float>
-    </group>
-  );
-}
-
 // Problem World
 function ProblemWorld({ scrollProgress }: { scrollProgress: MotionValue<number> }) {
   const groupRef = useRef<THREE.Group>(null);
@@ -139,7 +94,7 @@ function ProblemWorld({ scrollProgress }: { scrollProgress: MotionValue<number> 
       {[...Array(10)].map((_, i) => (
         <mesh key={i} position={[Math.random() * 20 - 10, Math.random() * 10 - 5, -20]}>
           <boxGeometry args={[0.01, 0.01, 40]} />
-          <meshStandardMaterial color="#5B4EE8" emissive="#5B4EE8" emissiveIntensity={2} opacity={0.05} transparent />
+          <meshStandardMaterial color="#117DDE" emissive="#117DDE" emissiveIntensity={2} opacity={0.05} transparent />
         </mesh>
       ))}
     </group>
@@ -191,9 +146,8 @@ export function MasterScene() {
           
           <ambientLight intensity={0.2} />
           <pointLight position={[10, 10, 10]} intensity={3} color="#00E5FF" />
-          <pointLight position={[-10, -10, -10]} intensity={3} color="#5B4EE8" />
+          <pointLight position={[-10, -10, -10]} intensity={3} color="#117DDE" />
           
-          <HybridCore scrollProgress={scrollYProgress} />
           <ProblemWorld scrollProgress={scrollYProgress} />
           <SpeedRays />
           

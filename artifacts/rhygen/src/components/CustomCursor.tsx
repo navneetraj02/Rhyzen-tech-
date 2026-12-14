@@ -48,8 +48,8 @@ export function CustomCursor() {
         y: position.y - (hovering ? 16 : 5),
         width: hovering ? 32 : 10,
         height: hovering ? 32 : 10,
-        backgroundColor: hovering ? "rgba(91, 78, 232, 0.3)" : "rgba(255, 255, 255, 1)",
-        border: hovering ? "1px solid rgba(91, 78, 232, 0.8)" : "none",
+        backgroundColor: hovering ? "rgba(17, 125, 222, 0.3)" : "rgba(255, 255, 255, 1)",
+        border: hovering ? "1px solid rgba(17, 125, 222, 0.8)" : "none",
       }}
       transition={{
         type: "spring",

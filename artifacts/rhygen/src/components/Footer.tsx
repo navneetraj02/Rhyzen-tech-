@@ -37,7 +37,7 @@ export function Footer() {
       <div className="container mx-auto px-6 max-w-[1440px] relative z-10">
         <div className="flex flex-col md:flex-row items-center justify-between gap-12 pt-20">
           <div className="flex flex-col items-center md:items-start gap-4">
-            <div className="flex items-center gap-3 text-3xl font-bold tracking-tighter">
+            <div className="flex items-center gap-3 text-3xl font-black tracking-tighter">
               <div className="w-10 h-10 flex items-center justify-center">
                 <img 
                   src="/logo_square.png" 
@@ -46,7 +46,7 @@ export function Footer() {
                 />
               </div>
               <div>
-                <span className="text-cyan">R</span><span className="text-white">hygen</span>
+                <span className="text-[#117DDE] drop-shadow-[0_0_12px_rgba(17,125,222,0.6)]">R</span><span className="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">HYGEN</span>
               </div>
             </div>
             <p className="text-white/40 text-sm font-light tracking-widest uppercase">

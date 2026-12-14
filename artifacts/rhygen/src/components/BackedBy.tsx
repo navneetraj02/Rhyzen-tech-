@@ -25,7 +25,7 @@ export function BackedBy() {
       {/* Header */}
       <div className="max-w-[1200px] mx-auto px-6 relative z-10 w-full mb-16">
         <div className="flex flex-col items-center">
-          <h2 className="text-[clamp(32px,5vw,64px)] font-black text-center text-white tracking-tight uppercase">
+          <h2 className="text-[clamp(26px,4vw,48px)] font-black text-center text-white tracking-tight uppercase">
             Backed by
           </h2>
           <div className="w-16 h-[2px] bg-cyan mt-4" />

@@ -49,3 +49,7 @@ Thumbs.db
 .local/
 
 .env
+
+# Runtime local blog data & uploads
+artifacts/api-server/data/
+artifacts/api-server/uploads/
