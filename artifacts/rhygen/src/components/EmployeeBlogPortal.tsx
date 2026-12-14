@@ -516,9 +516,9 @@ export function EmployeeBlogPortal() {
               <img
                 src="/logo_square.png"
                 alt="RHYGEN"
-                className="w-9 h-9 sm:w-10 sm:h-10 object-contain mix-blend-screen"
+                className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
               />
-              <span className="text-xl sm:text-2xl font-black tracking-tighter">
+              <span className="flex items-center text-xl sm:text-2xl font-black tracking-tighter leading-none">
                 <span className="text-[#117DDE]">R</span>
                 <span className="text-white">HYGEN</span>
               </span>
@@ -695,7 +695,7 @@ export function EmployeeBlogPortal() {
               <img
                 src="/logo_square.png"
                 alt="RHYGEN"
-                className="w-6 h-6 object-contain mix-blend-screen"
+                className="w-6 h-6 object-contain"
               />
               <span className="text-sm font-black tracking-tighter">
                 <span className="text-[#117DDE]">R</span>
@@ -945,14 +945,14 @@ export function EmployeeBlogPortal() {
       {/* Clean Portal Top Header */}
       <header className="sticky top-0 z-50 glass-header border-b border-white/10">
         <div className="container mx-auto px-4 sm:px-6 md:px-10 max-w-[1400px] py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <img
               src="/logo_square.png"
               alt="RHYGEN Logo"
-              className="w-9 h-9 sm:w-10 sm:h-10 object-contain mix-blend-screen"
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
             />
-            <div className="text-xl sm:text-2xl font-black tracking-tighter leading-none">
-              <span className="text-[#117DDE] drop-shadow-[0_0_10px_rgba(17,125,222,0.6)]">
+            <div className="flex items-center text-xl sm:text-2xl font-black tracking-tighter leading-none">
+              <span className="text-[#117DDE] drop-shadow-[0_0_10px_rgba(17,125,222,0.5)]">
                 R
               </span>
               <span className="text-white">HYGEN</span>

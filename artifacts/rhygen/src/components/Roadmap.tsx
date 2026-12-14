@@ -275,7 +275,7 @@ export function Roadmap() {
               <img 
                 src="/logo_square.png" 
                 alt="Rhygen Start" 
-                className="w-9 h-9 object-contain mix-blend-screen"
+                className="w-9 h-9 object-contain"
               />
             </div>
 

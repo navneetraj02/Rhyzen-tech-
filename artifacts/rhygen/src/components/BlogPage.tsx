@@ -74,7 +74,6 @@ export function BlogPage() {
       .catch(() => {
         if (!active) return;
         setLoading(false);
-        showToast("Could not reach blog backend API.");
       });
 
     const disconnect = connectBlogStream({

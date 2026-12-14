@@ -8,17 +8,17 @@ interface Props {
   direction?: "left" | "right" | "up" | "down";
 }
 
-// Section-level zoom/fade reveal
+// Section-level GPU-composited reveal
 export function SectionReveal({ children, className, delay = 0 }: Props) {
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95, y: 50 }}
-      whileInView={{ opacity: 1, scale: 1, y: 0 }}
-      viewport={{ once: false, margin: "-100px" }}
-      transition={{ 
-        duration: 1.2, 
-        delay, 
-        ease: [0.16, 1, 0.3, 1] 
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{
+        duration: 0.65,
+        delay: Math.min(delay, 0.4),
+        ease: [0.16, 1, 0.3, 1],
       }}
       className={className}
     >
@@ -27,20 +27,20 @@ export function SectionReveal({ children, className, delay = 0 }: Props) {
   );
 }
 
-// Slide in from direction
+// Slide in using GPU transforms only (no filter: blur)
 export function SlideReveal({ children, className, delay = 0, direction = "left" }: Props) {
-  const xValue = direction === "left" ? -100 : direction === "right" ? 100 : 0;
-  const yValue = direction === "up" ? 100 : direction === "down" ? -100 : 0;
+  const xValue = direction === "left" ? -40 : direction === "right" ? 40 : 0;
+  const yValue = direction === "up" ? 40 : direction === "down" ? -40 : 0;
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: xValue, y: yValue, filter: "blur(10px)" }}
-      whileInView={{ opacity: 1, x: 0, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: false }}
-      transition={{ 
-        duration: 1.5, 
-        delay, 
-        ease: [0.16, 1, 0.3, 1] 
+      initial={{ opacity: 0, x: xValue, y: yValue }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{
+        duration: 0.7,
+        delay: Math.min(delay, 0.4),
+        ease: [0.16, 1, 0.3, 1],
       }}
       className={className}
     >
@@ -49,7 +49,7 @@ export function SlideReveal({ children, className, delay = 0, direction = "left"
   );
 }
 
-// Text "falling" from top word by word
+// Snappy word reveal
 export function WordReveal({ children, className, delay = 0 }: Props) {
   const words = (children as string).split(" ");
 
@@ -57,7 +57,7 @@ export function WordReveal({ children, className, delay = 0 }: Props) {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: { staggerChildren: 0.1, delayChildren: delay },
+      transition: { staggerChildren: 0.035, delayChildren: Math.min(delay, 0.6) },
     },
   };
 
@@ -66,14 +66,13 @@ export function WordReveal({ children, className, delay = 0 }: Props) {
       opacity: 1,
       y: 0,
       transition: {
-        type: "spring",
-        damping: 12,
-        stiffness: 100,
+        duration: 0.45,
+        ease: [0.16, 1, 0.3, 1],
       },
     },
     hidden: {
       opacity: 0,
-      y: -50,
+      y: 16,
     },
   };
 
@@ -83,15 +82,11 @@ export function WordReveal({ children, className, delay = 0 }: Props) {
       variants={container}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: false }}
+      viewport={{ once: true, amount: 0.2 }}
       className={className}
     >
       {words.map((word, index) => (
-        <motion.span
-          variants={child}
-          style={{ marginRight: "0.25em" }}
-          key={index}
-        >
+        <motion.span variants={child} style={{ marginRight: "0.25em" }} key={index}>
           {word}
         </motion.span>
       ))}
@@ -99,7 +94,7 @@ export function WordReveal({ children, className, delay = 0 }: Props) {
   );
 }
 
-// Individual character falling and "forming"
+// Fast GPU-composited character reveal (no filter: blur)
 export function CharReveal({ children, className, delay = 0 }: Props) {
   const text = children as string;
   const characters = Array.from(text);
@@ -108,7 +103,7 @@ export function CharReveal({ children, className, delay = 0 }: Props) {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: { staggerChildren: 0.05, delayChildren: delay },
+      transition: { staggerChildren: 0.02, delayChildren: Math.min(delay, 0.45) },
     },
   };
 
@@ -116,20 +111,15 @@ export function CharReveal({ children, className, delay = 0 }: Props) {
     visible: {
       opacity: 1,
       y: 0,
-      rotate: 0,
-      filter: "blur(0px)",
       transition: {
-        type: "spring",
-        damping: 12,
-        stiffness: 120,
+        duration: 0.4,
+        ease: [0.16, 1, 0.3, 1],
       },
     },
-    hidden: (custom: number) => ({
+    hidden: {
       opacity: 0,
-      y: -150,
-      rotate: custom,
-      filter: "blur(15px)",
-    }),
+      y: -24,
+    },
   };
 
   return (
@@ -138,16 +128,11 @@ export function CharReveal({ children, className, delay = 0 }: Props) {
       variants={container}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: false }}
+      viewport={{ once: true, amount: 0.2 }}
       className={className}
     >
       {characters.map((char, index) => (
-        <motion.span
-          variants={child}
-          custom={Math.random() * 40 - 20}
-          key={index}
-          style={{ display: "inline-block" }}
-        >
+        <motion.span variants={child} key={index} style={{ display: "inline-block" }}>
           {char === " " ? "\u00A0" : char}
         </motion.span>
       ))}

@@ -15,8 +15,8 @@ export function Contact() {
         
         <div className="glass-ui w-full max-w-[1000px] p-12 md:p-24 rounded-[60px] relative overflow-hidden group">
           {/* Background effects */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-violet/10 blur-[100px] group-hover:bg-violet/20 transition-all duration-700" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-cyan/10 blur-[100px] group-hover:bg-cyan/20 transition-all duration-700" />
+          <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle,rgba(17,125,222,0.12)_0%,transparent_70%)] pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-96 h-96 bg-[radial-gradient(circle,rgba(0,229,255,0.1)_0%,transparent_70%)] pointer-events-none" />
 
           <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
             <div className="flex flex-col gap-12">

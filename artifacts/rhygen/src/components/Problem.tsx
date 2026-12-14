@@ -22,7 +22,7 @@ export function Problem() {
     <section id="problem" ref={containerRef} className="min-h-screen py-32 flex flex-col items-center justify-center pointer-events-none">
       <motion.div 
         style={{ opacity, scale }}
-        className="max-w-[1200px] w-full px-6 flex flex-col items-center relative z-10 py-16 rounded-3xl bg-black/40 backdrop-blur-[2px] border border-white/5"
+        className="max-w-[1200px] w-full px-6 flex flex-col items-center relative z-10 py-16 rounded-3xl bg-black/50 border border-white/5"
       >
         <SlideReveal direction="left">
           <motion.div className="label-caps text-violet mb-8">The systemic challenge</motion.div>
@@ -37,9 +37,10 @@ export function Problem() {
             <SectionReveal key={i} delay={i * 0.2}>
               <div className="flex flex-col items-center md:items-start">
                 <motion.div 
-                  initial={{ filter: "blur(10px)", scale: 0.5 }}
-                  whileInView={{ filter: "blur(0px)", scale: 1 }}
-                  transition={{ duration: 1, delay: i * 0.2 + 0.5 }}
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: i * 0.1 }}
                   className="text-[clamp(44px,6vw,72px)] font-black text-white leading-none mb-4"
                 >
                   {stat.value}

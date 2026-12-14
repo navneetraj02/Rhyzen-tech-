@@ -25,9 +25,10 @@ export function Team() {
           {members.map((member, i) => (
             <motion.div 
               key={i}
-              initial={{ opacity: 0, y: 40 }}
+              initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.15, duration: 1, ease: [0.16, 1, 0.3, 1] }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ delay: Math.min(i * 0.06, 0.25), duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
               className="relative group cursor-pointer"
             >
               {/* Card Container */}
@@ -39,7 +40,7 @@ export function Team() {
                     src={member.image} 
                     alt={member.name}
                     style={member.objectPosition ? { objectPosition: member.objectPosition } : undefined}
-                    className="w-full h-full object-cover grayscale brightness-75 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-1000 ease-out scale-110 group-hover:scale-100"
+                    className="w-full h-full object-cover grayscale brightness-75 group-hover:grayscale-0 group-hover:brightness-100 transition-[transform,filter] duration-500 ease-out scale-105 group-hover:scale-100"
                   />
                   {/* Cinematic Overlays */}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0A0B14] via-[#0A0B14]/40 to-transparent opacity-90" />

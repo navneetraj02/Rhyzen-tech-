@@ -62,20 +62,17 @@ export function Navbar() {
         
         {/* Logo */}
         <div 
-          className="flex items-center gap-2.5 sm:gap-3.5 cursor-pointer group" 
+          className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group" 
           onClick={handleLogoClick}
         >
-          <div className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 flex items-center justify-center">
-            <img 
-              src="/logo_square.png" 
-              alt="Rhygen Logo" 
-              className="w-full h-full object-contain mix-blend-screen transition-transform duration-500 group-hover:scale-110"
-            />
-          </div>
-          <div className="text-[clamp(20px,3vw,32px)] font-black tracking-tighter relative">
-            <span className="text-[#117DDE] drop-shadow-[0_0_12px_rgba(17,125,222,0.6)]">R</span>
-            <span className="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">HYGEN</span>
-            <div className="absolute -inset-2 bg-[#117DDE]/10 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
+          <img 
+            src="/logo_square.png" 
+            alt="Rhygen Logo" 
+            className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 object-contain shrink-0 transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="flex items-center text-[clamp(22px,2.8vw,30px)] font-black tracking-tighter leading-none relative">
+            <span className="text-[#117DDE] drop-shadow-[0_0_10px_rgba(17,125,222,0.5)]">R</span>
+            <span className="text-white">HYGEN</span>
           </div>
         </div>
 

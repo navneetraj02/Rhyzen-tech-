@@ -36,9 +36,10 @@ export function Solution() {
           ].map((item, i) => (
             <motion.div 
               key={i}
-              initial={{ opacity: 0, x: i % 2 === 0 ? -100 : 100, filter: "blur(10px)" }}
-              whileInView={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-              transition={{ duration: 1.2, delay: i * 0.1, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, x: i % 2 === 0 ? -40 : 40 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
               className="glass-ui p-8 border-l-4 border-violet pointer-events-auto hover:bg-violet/10 transition-colors group"
             >
               <h3 className="text-xl font-bold text-white mb-4 group-hover:text-cyan transition-colors">{item.title}</h3>

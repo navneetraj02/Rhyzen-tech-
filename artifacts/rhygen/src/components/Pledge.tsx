@@ -7,29 +7,7 @@ export function Pledge() {
       
       {/* Cinematic Background Atmosphere */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-blue-500/5 rounded-full blur-[160px]" />
-        {/* Slow floating particles */}
-        {[...Array(6)].map((_, i) => (
-          <motion.div
-            key={i}
-            animate={{
-              y: [0, -100, 0],
-              opacity: [0, 0.4, 0],
-              scale: [0.5, 1, 0.5]
-            }}
-            transition={{
-              duration: 10 + i * 2,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: i * 1.5
-            }}
-            className="absolute w-1 h-1 bg-cyan rounded-full blur-[2px]"
-            style={{
-              top: `${20 + i * 15}%`,
-              left: `${15 + i * 12}%`,
-            }}
-          />
-        ))}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] bg-[radial-gradient(circle,rgba(17,125,222,0.1)_0%,transparent_65%)]" />
       </div>
 
       <SectionReveal className="max-w-[1000px] w-full">
@@ -38,11 +16,11 @@ export function Pledge() {
           <div className="absolute inset-[-20%] bg-[conic-gradient(from_0deg,transparent,transparent,rgba(0,229,255,0.4),transparent,transparent)] animate-[spin_6s_linear_infinite] group-hover:animate-[spin_3s_linear_infinite] group-hover:bg-[conic-gradient(from_0deg,transparent,transparent,rgba(0,229,255,1),transparent,transparent)] transition-all duration-1000" />
           
           {/* MAIN CARD CONTENT */}
-          <div className="glass-ui p-12 md:p-24 relative rounded-[39px] overflow-hidden border-white/[0.05] bg-[#0A0B14]/90 backdrop-blur-3xl">
+          <div className="glass-ui p-10 md:p-20 relative rounded-[39px] overflow-hidden border-white/[0.05] bg-[#0A0B14]/95">
             
             {/* Internal Geometric Glows */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-cyan/10 rounded-full blur-[100px] opacity-50 group-hover:opacity-100 transition-opacity duration-1000" />
-            <div className="absolute bottom-0 left-0 w-64 h-64 bg-violet/10 rounded-full blur-[100px] opacity-50 group-hover:opacity-100 transition-opacity duration-1000" />
+            <div className="absolute top-0 right-0 w-72 h-72 bg-[radial-gradient(circle,rgba(0,229,255,0.12)_0%,transparent_70%)] opacity-70 pointer-events-none" />
+            <div className="absolute bottom-0 left-0 w-72 h-72 bg-[radial-gradient(circle,rgba(17,125,222,0.12)_0%,transparent_70%)] opacity-70 pointer-events-none" />
 
             <div className="relative z-10">
               <motion.div 
@@ -77,7 +55,7 @@ export function Pledge() {
                     <img 
                       src="/logo_square.png" 
                       alt="Rhygen Logo" 
-                      className="w-10 h-10 object-contain mix-blend-screen"
+                      className="w-10 h-10 object-contain"
                     />
                   </div>
                   <motion.div 

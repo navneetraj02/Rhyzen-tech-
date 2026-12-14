@@ -61,9 +61,10 @@ export function Impact() {
             <SectionReveal className="max-w-[1200px] w-full" delay={0.2}>
               <div className="glass-ui p-10 md:p-16 flex flex-col md:flex-row items-center justify-between gap-10 md:gap-12 border-l-4 border-violet pointer-events-auto">
                 <motion.div 
-                  initial={{ scale: 2, opacity: 0, filter: "blur(20px)" }}
-                  whileInView={{ scale: 1, opacity: 1, filter: "blur(0px)" }}
-                  transition={{ duration: 1.5, ease: "easeOut" }}
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  whileInView={{ scale: 1, opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.65, ease: "easeOut" }}
                   className="text-[clamp(52px,7vw,96px)] font-black text-violet leading-none"
                 >
                   ~80%

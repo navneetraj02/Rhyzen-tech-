@@ -1,3 +1,5 @@
+import { DEFAULT_BLOG_POSTS } from "../data/defaultBlogs";
+
 export type BlogCategory = string;
 
 export interface BlogAttachment {
@@ -169,15 +171,23 @@ export async function uploadBlogAttachment(file: File, token: string): Promise<B
 }
 
 export async function fetchBlogPosts(): Promise<BlogPost[]> {
-  const res = await fetch(apiUrl("/api/blogs"));
-  if (!res.ok) {
-    throw new Error(`Failed to fetch blogs (${res.status})`);
+  try {
+    const res = await fetch(apiUrl("/api/blogs"));
+    const contentType = res.headers.get("content-type") || "";
+    if (!res.ok || !contentType.includes("application/json")) {
+      return DEFAULT_BLOG_POSTS;
+    }
+    const data = (await res.json()) as { posts?: BlogPost[] };
+    if (!Array.isArray(data.posts) || data.posts.length === 0) {
+      return DEFAULT_BLOG_POSTS;
+    }
+    return data.posts.map((p) => ({
+      ...p,
+      attachments: Array.isArray(p.attachments) ? p.attachments : [],
+    }));
+  } catch {
+    return DEFAULT_BLOG_POSTS;
   }
-  const data = (await res.json()) as { posts: BlogPost[] };
-  return data.posts.map((p) => ({
-    ...p,
-    attachments: Array.isArray(p.attachments) ? p.attachments : [],
-  }));
 }
 
 export async function publishBlogPost(
@@ -280,6 +290,13 @@ export function connectBlogStream(handlers: BlogStreamHandlers): () => void {
 
   es.onerror = () => {
     handlers.onError?.();
+    // Avoid infinite reconnect loops when hosted statically without an API server
+    if (!API_BASE && typeof window !== "undefined") {
+      const host = window.location.hostname;
+      if (host !== "localhost" && host !== "127.0.0.1") {
+        es.close();
+      }
+    }
   };
 
   return () => {

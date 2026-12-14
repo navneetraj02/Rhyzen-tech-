@@ -68,8 +68,8 @@ export function Traction() {
           Evidence of progress
         </motion.div>
         
-        <h2 className="text-[clamp(26px,4vw,48px)] font-bold text-center text-white mb-16 tracking-tight">
-          The proof is <span className="text-violet">on the road</span>
+        <h2 className="text-[clamp(26px,4vw,48px)] font-bold text-center text-white mb-16 tracking-tight uppercase">
+          THE PROOF IS <span className="text-violet">ON THE ROAD</span>
         </h2>
 
         {/* Continuous Horizontal Slideshow of Cards */}
