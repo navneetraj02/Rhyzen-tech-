@@ -518,8 +518,8 @@ export function EmployeeBlogPortal() {
                 alt="RHYGEN"
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
               />
-              <span className="flex items-center text-xl sm:text-2xl font-black tracking-tighter leading-none">
-                <span className="text-[#117DDE]">R</span>
+              <span className="inline-block text-xl sm:text-2xl font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
+                <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
                 <span className="text-white">HYGEN</span>
               </span>
             </div>
@@ -697,8 +697,8 @@ export function EmployeeBlogPortal() {
                 alt="RHYGEN"
                 className="w-6 h-6 object-contain"
               />
-              <span className="text-sm font-black tracking-tighter">
-                <span className="text-[#117DDE]">R</span>
+              <span className="inline-block text-sm font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
+                <span className="text-[#117DDE] [text-shadow:0_0_10px_rgba(17,125,222,0.45)]">R</span>
                 <span className="text-white">HYGEN</span>
               </span>
             </div>
@@ -951,12 +951,10 @@ export function EmployeeBlogPortal() {
               alt="RHYGEN Logo"
               className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
             />
-            <div className="flex items-center text-xl sm:text-2xl font-black tracking-tighter leading-none">
-              <span className="text-[#117DDE] drop-shadow-[0_0_10px_rgba(17,125,222,0.5)]">
-                R
-              </span>
+            <span className="inline-block text-xl sm:text-2xl font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
+              <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
               <span className="text-white">HYGEN</span>
-            </div>
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">

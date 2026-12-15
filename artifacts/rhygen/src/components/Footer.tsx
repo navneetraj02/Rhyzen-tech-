@@ -37,16 +37,16 @@ export function Footer() {
       <div className="container mx-auto px-6 max-w-[1440px] relative z-10">
         <div className="flex flex-col md:flex-row items-center justify-between gap-12 pt-20">
           <div className="flex flex-col items-center md:items-start gap-4">
-            <div className="flex items-center gap-2.5 text-2xl sm:text-3xl font-black tracking-tighter leading-none">
+            <div className="flex items-center gap-2.5 text-2xl sm:text-3xl font-black tracking-tighter">
               <img 
                 src="/logo_square.png" 
                 alt="Rhygen Logo" 
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 transition-transform duration-300 hover:scale-105"
               />
-              <div className="flex items-center leading-none">
-                <span className="text-[#117DDE] drop-shadow-[0_0_10px_rgba(17,125,222,0.5)]">R</span>
+              <span className="inline-block leading-[0.82] translate-y-[0.04em] select-none">
+                <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
                 <span className="text-white">HYGEN</span>
-              </div>
+              </span>
             </div>
             <p className="text-white/40 text-sm font-light tracking-widest uppercase">
               Intelligent Hybrid Powertrains
