@@ -28,7 +28,7 @@ export function WelcomeSection() {
     >
       <motion.div
         style={{ opacity, y, scale }}
-        className="max-w-[1440px] w-full px-6 flex flex-col items-center justify-center relative z-10 py-16 md:py-20 rounded-3xl bg-black/50 border border-white/5"
+        className="max-w-[1440px] w-full px-4 sm:px-6 flex flex-col items-center justify-center relative z-10 py-12 sm:py-16 md:py-20 rounded-2xl sm:rounded-3xl bg-black/50 border border-white/5"
       >
         {/* Logo at top middle */}
         <motion.div
@@ -40,7 +40,7 @@ export function WelcomeSection() {
           <img
             src="/logo_square.png"
             alt="RHYGEN Logo"
-            className="w-24 h-24 sm:w-28 sm:h-28 md:w-36 md:h-36 object-contain drop-shadow-[0_0_32px_rgba(17,125,222,0.5)]"
+            className="w-20 h-20 sm:w-28 sm:h-28 md:w-36 md:h-36 object-contain drop-shadow-[0_0_32px_rgba(17,125,222,0.5)]"
           />
         </motion.div>
 
@@ -59,7 +59,7 @@ export function WelcomeSection() {
           initial={{ opacity: 0, y: 18, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.9, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="text-[clamp(48px,9vw,116px)] font-black tracking-tighter leading-[0.9] select-none"
+          className="text-[clamp(40px,11vw,116px)] font-black tracking-tighter leading-[0.9] select-none"
         >
           <span className="text-[#117DDE] [text-shadow:0_0_32px_rgba(17,125,222,0.6)]">
             R

@@ -77,11 +77,11 @@ export function Navbar() {
         </div>
 
         {/* Right Side Actions */}
-        <div className="flex items-center space-x-5 sm:space-x-8 md:space-x-12">
+        <div className="flex items-center space-x-3.5 sm:space-x-8 md:space-x-12">
           {/* Blog Link (Left of Contact) */}
           <button 
             onClick={handleBlogClick}
-            className={`text-[10px] sm:text-[11px] font-black uppercase tracking-[3px] sm:tracking-[4px] transition-all relative group cursor-pointer ${
+            className={`text-[10px] sm:text-[11px] font-black uppercase tracking-[2px] sm:tracking-[4px] transition-all relative group cursor-pointer ${
               isBlog ? "text-cyan" : "text-white/60 hover:text-cyan"
             }`}
           >
@@ -96,7 +96,7 @@ export function Navbar() {
           {/* Single Contact Link */}
           <button 
             onClick={scrollToContact}
-            className="text-[10px] sm:text-[11px] font-black uppercase tracking-[3px] sm:tracking-[4px] text-white/60 hover:text-cyan transition-all relative group cursor-pointer"
+            className="text-[10px] sm:text-[11px] font-black uppercase tracking-[2px] sm:tracking-[4px] text-white/60 hover:text-cyan transition-all relative group cursor-pointer"
           >
             Contact
             <span className="absolute -bottom-2 left-0 w-0 h-[1px] bg-cyan transition-all duration-300 group-hover:w-full" />

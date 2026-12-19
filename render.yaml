@@ -1,13 +1,23 @@
 services:
   - type: web
     name: rhygen
-    env: static
+    env: node
+    plan: free
     envVars:
       - key: PNPM_VERSION
         value: 10.33.2
-    buildCommand: pnpm install && pnpm run build
-    staticPublishPath: artifacts/rhygen/dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_STATIC
+        value: "true"
+      - key: FRONTEND_DIST_DIR
+        value: artifacts/rhygen/dist
+      - key: DATA_DIR
+        value: artifacts/api-server/data
+      - key: UPLOADS_DIR
+        value: artifacts/api-server/uploads
+      - key: EMPLOYEE_PORTAL_SECRET
+        generateValue: true
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build
+    startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
+    healthCheckPath: /api/healthz

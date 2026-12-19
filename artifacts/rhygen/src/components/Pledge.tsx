@@ -16,7 +16,7 @@ export function Pledge() {
           <div className="absolute inset-[-20%] bg-[conic-gradient(from_0deg,transparent,transparent,rgba(17,125,222,0.45),transparent,transparent)] animate-[spin_6s_linear_infinite] group-hover:animate-[spin_3s_linear_infinite] group-hover:bg-[conic-gradient(from_0deg,transparent,transparent,rgba(17,125,222,1),transparent,transparent)] transition-all duration-1000" />
           
           {/* MAIN CARD CONTENT */}
-          <div className="glass-ui p-10 md:p-20 relative rounded-[39px] overflow-hidden border-white/[0.05] bg-[#0A0B14]/95">
+          <div className="glass-ui p-6 sm:p-10 md:p-20 relative rounded-[27px] sm:rounded-[39px] overflow-hidden border-white/[0.05] bg-[#0A0B14]/95">
             
             {/* Internal Geometric Glows */}
             <div className="absolute top-0 right-0 w-72 h-72 bg-[radial-gradient(circle,rgba(17,125,222,0.12)_0%,transparent_70%)] opacity-70 pointer-events-none" />
@@ -28,8 +28,8 @@ export function Pledge() {
                 whileInView={{ opacity: 1, x: 0 }}
                 className="flex items-center gap-6 mb-16"
               >
-                <div className="w-12 h-[1px] bg-cyan" />
-                <span className="text-[11px] font-black text-cyan tracking-[8px] uppercase drop-shadow-[0_0_8px_rgba(17,125,222,0.5)]">The Rhygen Pledge</span>
+                <div className="w-8 sm:w-12 h-[1px] bg-cyan" />
+                <span className="text-[10px] sm:text-[11px] font-black text-cyan tracking-[4px] sm:tracking-[8px] uppercase drop-shadow-[0_0_8px_rgba(17,125,222,0.5)]">The Rhygen Pledge</span>
               </motion.div>
 
               <h3 className="text-[clamp(22px,3.2vw,42px)] font-bold text-white leading-[1.2] mb-16 tracking-tighter">

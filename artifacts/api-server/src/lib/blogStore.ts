@@ -48,7 +48,9 @@ export type BlogStreamEvent =
 const blogEvents = new EventEmitter();
 blogEvents.setMaxListeners(200);
 
-const DATA_DIR = path.resolve(process.cwd(), "data");
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.resolve(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "blogs.json");
 
 const SEED_POSTS: BlogPostDTO[] = [

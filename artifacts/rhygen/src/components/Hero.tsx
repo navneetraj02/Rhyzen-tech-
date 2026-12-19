@@ -23,7 +23,7 @@ export function Hero() {
     <section id="hero" ref={containerRef} className="h-screen flex flex-col items-center justify-center text-center pointer-events-none">
       <motion.div 
         style={{ opacity, y }}
-        className="max-w-[1440px] w-full px-6 flex flex-col items-center relative z-10 py-16 rounded-3xl bg-black/50 border border-white/5"
+        className="max-w-[1440px] w-full px-4 sm:px-6 flex flex-col items-center relative z-10 py-12 sm:py-16 rounded-2xl sm:rounded-3xl bg-black/50 border border-white/5"
       >
         <SectionReveal delay={0.2}>
           <motion.div className="label-caps text-cyan mb-12">
@@ -55,7 +55,7 @@ export function Hero() {
         >
           <button 
             onClick={scrollToVideo}
-            className="px-10 py-5 rounded-full bg-white text-black font-bold uppercase tracking-[4px] text-[12px] hover:bg-cyan hover:text-white transition-all hover:scale-110 active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.2)] cursor-pointer"
+            className="px-7 sm:px-10 py-4 sm:py-5 rounded-full bg-white text-black font-bold uppercase tracking-[2.5px] sm:tracking-[4px] text-[11px] sm:text-[12px] hover:bg-cyan hover:text-white transition-all hover:scale-110 active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.2)] cursor-pointer"
           >
             Explore Technology
           </button>

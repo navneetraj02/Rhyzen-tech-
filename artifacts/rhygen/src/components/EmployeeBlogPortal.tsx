@@ -23,6 +23,7 @@ import {
   Trash2,
   UserCheck,
   UserPlus,
+  Video,
   X,
 } from "lucide-react";
 import { teamMembers } from "../data/team";
@@ -33,6 +34,8 @@ import {
   fetchBlogPosts,
   fetchEmployees,
   formatFileSize,
+  isAudioAttachment,
+  isVideoAttachment,
   publishBlogPost,
   registerEmployeeAccount,
   resolveMediaUrl,
@@ -115,6 +118,7 @@ export function EmployeeBlogPortal() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Manage list state
@@ -388,6 +392,7 @@ export function EmployeeBlogPortal() {
     } finally {
       setUploadingFiles(false);
       if (imageInputRef.current) imageInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
@@ -1104,26 +1109,56 @@ export function EmployeeBlogPortal() {
                     ))}
                 </div>
 
-                {uploadedFiles.length > 0 && (
+                {uploadedFiles.some(isVideoAttachment) && (
+                  <div className="grid grid-cols-1 gap-3">
+                    {uploadedFiles.filter(isVideoAttachment).map((vid) => (
+                      <div key={vid.id} className="rounded-xl overflow-hidden border border-white/10 bg-black">
+                        <video
+                          src={resolveMediaUrl(vid.url)}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full max-h-72 object-contain bg-black"
+                        />
+                        <p className="px-3 py-1.5 text-[11px] text-white/60 truncate">{vid.name}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {uploadedFiles.some(isAudioAttachment) && (
+                  <div className="space-y-2">
+                    {uploadedFiles.filter(isAudioAttachment).map((aud) => (
+                      <div key={aud.id} className="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
+                        <p className="text-xs text-white truncate">{aud.name}</p>
+                        <audio src={resolveMediaUrl(aud.url)} controls className="w-full" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {uploadedFiles.some((f) => !isVideoAttachment(f) && !isAudioAttachment(f)) && (
                   <div className="pt-4 border-t border-white/10">
                     <p className="text-xs font-bold uppercase tracking-wider text-white/50 mb-2.5">
                       Shared Files
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {uploadedFiles.map((file) => (
-                        <div
-                          key={file.id}
-                          className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] border border-white/10"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <FileText className="w-4 h-4 text-[#117DDE] shrink-0" />
-                            <span className="text-xs text-white truncate">{file.name}</span>
+                      {uploadedFiles
+                        .filter((f) => !isVideoAttachment(f) && !isAudioAttachment(f))
+                        .map((file) => (
+                          <div
+                            key={file.id}
+                            className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] border border-white/10"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <FileText className="w-4 h-4 text-[#117DDE] shrink-0" />
+                              <span className="text-xs text-white truncate">{file.name}</span>
+                            </div>
+                            <span className="text-[10px] font-mono text-white/45 shrink-0">
+                              {formatFileSize(file.size)}
+                            </span>
                           </div>
-                          <span className="text-[10px] font-mono text-white/45 shrink-0">
-                            {formatFileSize(file.size)}
-                          </span>
-                        </div>
-                      ))}
+                        ))}
                     </div>
                   </div>
                 )}
@@ -1236,7 +1271,7 @@ export function EmployeeBlogPortal() {
                         Images & File Sharing
                       </p>
                       <p className="text-[11px] text-white/45 mt-0.5">
-                        Attach photos or share PDFs, CSV logs, docs, ZIP, MP4 (up to 15 MB each)
+                        Attach images, videos, audio, PDFs, Office docs, CSV, ZIP, CAD, or any file (up to 100 MB each)
                       </p>
                     </div>
 
@@ -1250,9 +1285,16 @@ export function EmployeeBlogPortal() {
                         onChange={(e) => handleFilesSelected(e.target.files)}
                       />
                       <input
+                        ref={videoInputRef}
+                        type="file"
+                        accept="video/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => handleFilesSelected(e.target.files)}
+                      />
+                      <input
                         ref={fileInputRef}
                         type="file"
-                        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.mp4,.ppt,.pptx"
                         multiple
                         className="hidden"
                         onChange={(e) => handleFilesSelected(e.target.files)}
@@ -1262,20 +1304,30 @@ export function EmployeeBlogPortal() {
                         type="button"
                         disabled={uploadingFiles}
                         onClick={() => imageInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#117DDE]/15 hover:bg-[#117DDE]/25 border border-[#117DDE]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-[#117DDE]/15 hover:bg-[#117DDE]/25 border border-[#117DDE]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
                       >
                         <ImagePlus className="w-3.5 h-3.5 text-[#117DDE]" />
-                        Add Images
+                        Images
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={uploadingFiles}
+                        onClick={() => videoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-[#117DDE]/15 hover:bg-[#117DDE]/25 border border-[#117DDE]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        <Video className="w-3.5 h-3.5 text-[#117DDE]" />
+                        Videos
                       </button>
 
                       <button
                         type="button"
                         disabled={uploadingFiles}
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
                       >
                         <FileUp className="w-3.5 h-3.5 text-cyan" />
-                        Share Files
+                        Any File
                       </button>
                     </div>
                   </div>
@@ -1545,13 +1597,48 @@ export function EmployeeBlogPortal() {
                 ))}
               </div>
 
-              {inspectPost.attachments.some((a) => a.kind === "file") && (
+              {inspectPost.attachments.some((a) => a.kind === "file" && isVideoAttachment(a)) && (
+                <div className="grid grid-cols-1 gap-3 mb-6">
+                  {inspectPost.attachments
+                    .filter((a) => a.kind === "file" && isVideoAttachment(a))
+                    .map((vid) => (
+                      <div key={vid.id} className="rounded-xl overflow-hidden border border-white/10 bg-black">
+                        <video
+                          src={resolveMediaUrl(vid.url)}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full max-h-72 object-contain bg-black"
+                        />
+                        <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-white/60">
+                          <span className="truncate">{vid.name}</span>
+                          <span className="font-mono shrink-0">{formatFileSize(vid.size)}</span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {inspectPost.attachments.some((a) => a.kind === "file" && isAudioAttachment(a)) && (
+                <div className="space-y-2 mb-6">
+                  {inspectPost.attachments
+                    .filter((a) => a.kind === "file" && isAudioAttachment(a))
+                    .map((aud) => (
+                      <div key={aud.id} className="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
+                        <p className="text-xs text-white truncate">{aud.name}</p>
+                        <audio src={resolveMediaUrl(aud.url)} controls className="w-full" />
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {inspectPost.attachments.some((a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a)) && (
                 <div className="mt-6 pt-5 border-t border-white/10 space-y-2">
                   <p className="text-xs font-bold uppercase tracking-wider text-white/50">
                     Shared Files
                   </p>
                   {inspectPost.attachments
-                    .filter((a) => a.kind === "file")
+                    .filter((a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a))
                     .map((file) => (
                       <a
                         key={file.id}

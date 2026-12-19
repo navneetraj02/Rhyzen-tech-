@@ -13,12 +13,12 @@ export function Contact() {
           Join the mission
         </motion.div>
         
-        <div className="glass-ui w-full max-w-[1000px] p-12 md:p-24 rounded-[60px] relative overflow-hidden group">
+        <div className="glass-ui w-full max-w-[1000px] p-6 sm:p-10 md:p-20 rounded-3xl md:rounded-[60px] relative overflow-hidden group">
           {/* Background effects */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle,rgba(17,125,222,0.12)_0%,transparent_70%)] pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-96 h-96 bg-[radial-gradient(circle,rgba(17,125,222,0.1)_0%,transparent_70%)] pointer-events-none" />
 
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-20 items-center">
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-20 items-center">
             <div className="flex flex-col gap-12">
               <h2 className="text-[clamp(28px,4vw,52px)] font-bold text-white leading-[0.95]">
                 SCALE <br/> <span className="text-violet">TOGETHER</span>
@@ -89,7 +89,7 @@ export function Contact() {
                 <input type="email" name="email" required className="bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:outline-none focus:border-violet transition-colors" placeholder="john@company.com" />
               </div>
 
-              <button type="submit" className="w-full bg-white text-black font-bold uppercase tracking-[4px] py-6 rounded-2xl hover:bg-violet hover:text-white transition-all transform hover:scale-[1.02] active:scale-[0.98]">
+              <button type="submit" className="w-full bg-white text-black font-bold uppercase tracking-[3px] sm:tracking-[4px] text-xs sm:text-sm py-5 sm:py-6 rounded-2xl hover:bg-violet hover:text-white transition-all transform hover:scale-[1.02] active:scale-[0.98]">
                 Submit Inquiry
               </button>
             </form>

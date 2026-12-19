@@ -25,22 +25,30 @@ import {
 
 const router: IRouter = Router();
 
-const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
-const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.resolve(process.cwd(), "uploads");
+const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB
 
-const ALLOWED_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
-const ALLOWED_FILE_EXTS = new Set([
-  ".pdf",
-  ".doc",
-  ".docx",
-  ".xls",
-  ".xlsx",
-  ".csv",
-  ".txt",
-  ".zip",
-  ".mp4",
-  ".ppt",
-  ".pptx",
+const ALLOWED_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".heic", ".heif", ".avif", ".tiff"]);
+const BLOCKED_SCRIPT_EXTS = new Set([
+  ".html",
+  ".htm",
+  ".xhtml",
+  ".svg",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".php",
+  ".jsp",
+  ".asp",
+  ".aspx",
+  ".exe",
+  ".msi",
+  ".bat",
+  ".cmd",
+  ".com",
+  ".scr",
 ]);
 
 const attachmentSchema = z.object({
@@ -85,7 +93,7 @@ const createBlogRequestSchema = z.object({
   authorImage: z.string().trim().nullable().optional(),
   authorBadge: z.string().trim().max(32).optional(),
   tag: z.string().trim().max(40).optional(),
-  attachments: z.array(attachmentSchema).max(12).optional(),
+  attachments: z.array(attachmentSchema).max(25).optional(),
 });
 
 const likeRequestSchema = z.object({
@@ -203,12 +211,13 @@ router.post("/blogs/upload", requireEmployeeAuth, async (req, res, next) => {
 
     const { fileName, mimeType, dataBase64 } = parsed.data;
     const ext = path.extname(fileName).toLowerCase();
-    const isImage = ALLOWED_IMAGE_EXTS.has(ext) || mimeType.startsWith("image/");
-    const isAllowedFile = ALLOWED_FILE_EXTS.has(ext);
+    const isImage =
+      ALLOWED_IMAGE_EXTS.has(ext) ||
+      (mimeType.startsWith("image/") && !mimeType.includes("svg"));
 
-    if (!isImage && !isAllowedFile) {
+    if (BLOCKED_SCRIPT_EXTS.has(ext)) {
       res.status(400).json({
-        error: "Unsupported file type. Upload images, PDFs, Office docs, CSV, ZIP, or MP4.",
+        error: "Executable or HTML/SVG script files are blocked for security. Zip the file if you need to share it.",
       });
       return;
     }
@@ -216,7 +225,7 @@ router.post("/blogs/upload", requireEmployeeAuth, async (req, res, next) => {
     const cleanedBase64 = dataBase64.includes(",") ? dataBase64.split(",")[1] : dataBase64;
     const buffer = Buffer.from(cleanedBase64, "base64");
     if (buffer.length === 0 || buffer.length > MAX_FILE_BYTES) {
-      res.status(400).json({ error: "File size must be between 1 byte and 15 MB." });
+      res.status(400).json({ error: "File size must be between 1 byte and 100 MB." });
       return;
     }
 
@@ -226,7 +235,7 @@ router.post("/blogs/upload", requireEmployeeAuth, async (req, res, next) => {
       .replace(/[^a-zA-Z0-9_-]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 48);
-    const safeExt = ext || (isImage ? ".png" : ".bin");
+    const safeExt = (ext || (isImage ? ".png" : ".bin")).replace(/[^a-z0-9.]/g, "");
     const id = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
     const storedName = `${id}-${safeBase || "upload"}${safeExt}`;
     await fs.writeFile(path.join(UPLOADS_DIR, storedName), buffer);

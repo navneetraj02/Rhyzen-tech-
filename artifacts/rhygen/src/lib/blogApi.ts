@@ -82,6 +82,33 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const VIDEO_EXTS = [".mp4", ".webm", ".mov", ".m4v", ".avi", ".mkv", ".3gp", ".ogv"];
+const AUDIO_EXTS = [".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac"];
+
+export function isVideoAttachment(att: BlogAttachment): boolean {
+  if (att.mimeType?.toLowerCase().startsWith("video/")) return true;
+  const lower = (att.name || att.url || "").toLowerCase();
+  return VIDEO_EXTS.some((ext) => lower.endsWith(ext));
+}
+
+export function isAudioAttachment(att: BlogAttachment): boolean {
+  if (att.mimeType?.toLowerCase().startsWith("audio/")) return true;
+  const lower = (att.name || att.url || "").toLowerCase();
+  return AUDIO_EXTS.some((ext) => lower.endsWith(ext));
+}
+
+async function parseApiError(res: Response, fallback: string): Promise<string> {
+  if (res.status === 404) {
+    return "Backend API is not connected on this URL (404). Make sure the API server is running and VITE_API_BASE_URL is set for live hosting.";
+  }
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    const errBody = await res.json().catch(() => ({}));
+    if (errBody?.error) return String(errBody.error);
+  }
+  return `${fallback} (${res.status})`;
+}
+
 export async function fetchEmployees(): Promise<AuthenticatedEmployee[]> {
   const res = await fetch(apiUrl("/api/employees"));
   if (!res.ok) {
@@ -104,8 +131,7 @@ export async function registerEmployeeAccount(payload: {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Sign up failed (${res.status})`);
+    throw new Error(await parseApiError(res, "Sign up failed"));
   }
   return (await res.json()) as EmployeeAuthResponse;
 }
@@ -124,8 +150,7 @@ export async function authenticateEmployee(payload: {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Authentication failed (${res.status})`);
+    throw new Error(await parseApiError(res, "Authentication failed"));
   }
   return (await res.json()) as EmployeeAuthResponse;
 }
@@ -163,8 +188,7 @@ export async function uploadBlogAttachment(file: File, token: string): Promise<B
     }),
   });
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Failed to upload ${file.name}`);
+    throw new Error(await parseApiError(res, `Failed to upload ${file.name}`));
   }
   const data = (await res.json()) as { attachment: BlogAttachment };
   return data.attachment;
@@ -203,8 +227,7 @@ export async function publishBlogPost(
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Failed to publish blog (${res.status})`);
+    throw new Error(await parseApiError(res, "Failed to publish blog"));
   }
   const data = (await res.json()) as { post: BlogPost };
   return data.post;
@@ -231,8 +254,7 @@ export async function deleteBlogPostApi(id: string, token: string): Promise<void
     },
   });
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Failed to delete post (${res.status})`);
+    throw new Error(await parseApiError(res, "Failed to delete post"));
   }
 }
 

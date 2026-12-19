@@ -20,6 +20,8 @@ import {
   connectBlogStream,
   fetchBlogPosts,
   formatFileSize,
+  isAudioAttachment,
+  isVideoAttachment,
   resolveMediaUrl,
   toggleLikeBlogPostApi,
   type BlogPost,
@@ -138,9 +140,24 @@ export function BlogPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  // Load posts from backend + subscribe silently to real-time SSE stream
+  // Load posts from backend + subscribe to real-time SSE stream + auto-refresh on reconnect/visibility
   useEffect(() => {
     let active = true;
+    let initialConnected = false;
+
+    const refreshPosts = () => {
+      fetchBlogPosts()
+        .then((serverPosts) => {
+          if (!active) return;
+          setPosts(serverPosts);
+          setActivePost((prev) =>
+            prev ? serverPosts.find((p) => p.id === prev.id) ?? null : null
+          );
+        })
+        .catch(() => {
+          // ignore transient errors
+        });
+    };
 
     fetchBlogPosts()
       .then((serverPosts) => {
@@ -165,6 +182,13 @@ export function BlogPage() {
       });
 
     const disconnect = connectBlogStream({
+      onConnected: () => {
+        if (!active) return;
+        if (initialConnected) {
+          refreshPosts();
+        }
+        initialConnected = true;
+      },
       onCreated: (post) => {
         if (!active) return;
         setPosts((prev) => {
@@ -185,9 +209,17 @@ export function BlogPage() {
       },
     });
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshPosts();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
       active = false;
       disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
@@ -781,15 +813,76 @@ export function BlogPage() {
                 ))}
               </div>
 
+              {/* Attached Videos Gallery */}
+              {activePost.attachments.some((a) => a.kind === "file" && isVideoAttachment(a)) && (
+                <div className="grid grid-cols-1 gap-3 mb-6">
+                  {activePost.attachments
+                    .filter((a) => a.kind === "file" && isVideoAttachment(a))
+                    .map((vid) => (
+                      <div
+                        key={vid.id}
+                        className="rounded-xl overflow-hidden border border-white/10 bg-black"
+                      >
+                        <video
+                          src={resolveMediaUrl(vid.url)}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full max-h-[340px] object-contain bg-black"
+                        />
+                        <div className="px-3 py-2 flex items-center justify-between gap-3 bg-white/[0.03] border-t border-white/10">
+                          <span className="text-xs text-white/75 truncate">{vid.name}</span>
+                          <a
+                            href={resolveMediaUrl(vid.url)}
+                            download={vid.name}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#117DDE] hover:underline shrink-0"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Download
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* Attached Audio Players */}
+              {activePost.attachments.some((a) => a.kind === "file" && isAudioAttachment(a)) && (
+                <div className="space-y-2.5 mb-6">
+                  {activePost.attachments
+                    .filter((a) => a.kind === "file" && isAudioAttachment(a))
+                    .map((aud) => (
+                      <div
+                        key={aud.id}
+                        className="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-white truncate">{aud.name}</span>
+                          <span className="text-[10px] font-mono text-white/45 shrink-0">
+                            {formatFileSize(aud.size)}
+                          </span>
+                        </div>
+                        <audio src={resolveMediaUrl(aud.url)} controls className="w-full" />
+                      </div>
+                    ))}
+                </div>
+              )}
+
               {/* Shared Downloadable Files */}
-              {activePost.attachments.some((a) => a.kind === "file") && (
+              {activePost.attachments.some(
+                (a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a)
+              ) && (
                 <div className="mt-7 pt-5 border-t border-white/10">
                   <p className="text-[11px] font-bold uppercase tracking-[2px] text-white/50 mb-3">
                     Shared Files & Resources
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {activePost.attachments
-                      .filter((a) => a.kind === "file")
+                      .filter(
+                        (a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a)
+                      )
                       .map((file) => (
                         <a
                           key={file.id}
