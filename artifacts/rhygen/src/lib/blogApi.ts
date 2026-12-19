@@ -1,3 +1,4 @@
+import { upload as uploadBlobClient } from "@vercel/blob/client";
 import { DEFAULT_BLOG_POSTS } from "../data/defaultBlogs";
 
 export type BlogCategory = string;
@@ -176,7 +177,58 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
+function isLocalhostHost(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1";
+}
+
+const IMAGE_EXTS = [
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".bmp",
+  ".heic",
+  ".heif",
+  ".avif",
+  ".tiff",
+];
+
+function isImageFile(file: File): boolean {
+  const mime = (file.type || "").toLowerCase();
+  if (mime.startsWith("image/") && !mime.includes("svg")) return true;
+  const lower = file.name.toLowerCase();
+  return IMAGE_EXTS.some((ext) => lower.endsWith(ext));
+}
+
 export async function uploadBlogAttachment(file: File, token: string): Promise<BlogAttachment> {
+  // On Vercel (same-origin deployed site, no external API_BASE), stream directly to Vercel Blob
+  // so videos and large files up to 100 MB bypass Vercel's 4.5 MB request body limit.
+  if (!API_BASE && !isLocalhostHost()) {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 80) || "upload";
+    try {
+      const blob = await uploadBlobClient(`blog/${safeName}`, file, {
+        access: "public",
+        handleUploadUrl: apiUrl("/api/blogs/upload-token"),
+        headers: { Authorization: `Bearer ${token}` },
+        contentType: file.type || "application/octet-stream",
+        multipart: file.size > 4 * 1024 * 1024,
+      });
+      return {
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        name: file.name,
+        url: blob.url,
+        mimeType: file.type || blob.contentType || "application/octet-stream",
+        size: file.size,
+        kind: isImageFile(file) ? "image" : "file",
+      };
+    } catch (err) {
+      throw new Error(err instanceof Error ? err.message : `Failed to upload ${file.name}`);
+    }
+  }
+
   const dataBase64 = await readFileAsBase64(file);
   const res = await fetch(apiUrl("/api/blogs/upload"), {
     method: "POST",
@@ -271,6 +323,12 @@ export interface BlogStreamHandlers {
 
 export function connectBlogStream(handlers: BlogStreamHandlers): () => void {
   if (typeof EventSource === "undefined") {
+    return () => {};
+  }
+
+  // On Vercel same-origin deploys, serverless functions do not hold long-lived SSE sockets.
+  // The page automatically polls every 5s instead, avoiding unnecessary reconnect churn.
+  if (!API_BASE && !isLocalhostHost()) {
     return () => {};
   }
 

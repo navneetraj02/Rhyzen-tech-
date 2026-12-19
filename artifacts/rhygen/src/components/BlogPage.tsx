@@ -216,9 +216,22 @@ export function BlogPage() {
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    // On live Vercel hosting (no persistent SSE socket), poll every 5s so new posts appear automatically.
+    const isLocal =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+    const pollTimer = !isLocal
+      ? window.setInterval(() => {
+          if (document.visibilityState === "visible") {
+            refreshPosts();
+          }
+        }, 5000)
+      : undefined;
+
     return () => {
       active = false;
       disconnect();
+      if (pollTimer !== undefined) window.clearInterval(pollTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
