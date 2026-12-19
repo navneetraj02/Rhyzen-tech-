@@ -1,23 +1,21 @@
 services:
   - type: web
-    name: rhygen
+    name: rhygen-api
     env: node
     plan: free
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: PNPM_VERSION
         value: 10.33.2
       - key: NODE_ENV
         value: production
-      - key: SERVE_STATIC
-        value: "true"
-      - key: FRONTEND_DIST_DIR
-        value: artifacts/rhygen/dist
       - key: DATA_DIR
         value: artifacts/api-server/data
       - key: UPLOADS_DIR
         value: artifacts/api-server/uploads
       - key: EMPLOYEE_PORTAL_SECRET
         generateValue: true
-    buildCommand: pnpm install --frozen-lockfile && pnpm run build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
     startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
     healthCheckPath: /api/healthz

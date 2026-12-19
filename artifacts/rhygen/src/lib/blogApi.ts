@@ -59,7 +59,10 @@ export interface EmployeeAuthResponse {
 }
 
 const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") || "";
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)
+    ?.trim()
+    .replace(/\/+$/, "")
+    .replace(/\/api$/i, "") || "";
 
 export function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
