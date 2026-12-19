@@ -9,7 +9,7 @@ const milestones = [
     title: "Prototype 1.0 Complete",
     text: "Tata Ace built, road tested, dyno tested, and baseline data captured. The prototype successfully validated our primary power-split efficiency loop under varying regional drive cycles.",
     status: "ACHIEVED",
-    color: "#00E5FF",
+    color: "#117DDE",
     highlights: [
       { label: "Efficiency gain", value: "+50%" },
       { label: "Emission reduction", value: "~50%" }
@@ -48,7 +48,7 @@ const milestones = [
     title: "Fleet Pilot Deployments",
     text: "Deploying prototype trucks to regional freight routes in Maharashtra. Partnering with major logistics operators for real-world pilot deployments.",
     status: "Q4 2026",
-    color: "#00E5FF",
+    color: "#117DDE",
     highlights: [
       { label: "Test distance", value: "100k+ km" },
       { label: "Partner Fleets", value: "5 Operators" }
@@ -87,7 +87,7 @@ const milestones = [
     title: "Manufacturing Scale-Up",
     text: "Setting up local assembly footprint and localized supply chains. Securing seed round facility setup and supplier sourcing scaling.",
     status: "VISION 2027",
-    color: "#00E5FF",
+    color: "#117DDE",
     highlights: [
       { label: "Assembly Capacity", value: "5k / Year" },
       { label: "Sourcing", value: "Localized" }
@@ -260,9 +260,9 @@ export function Roadmap() {
               />
               <defs>
                 <linearGradient id="roadmap-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#00E5FF" />
+                  <stop offset="0%" stopColor="#117DDE" />
                   <stop offset="50%" stopColor="#117DDE" />
-                  <stop offset="100%" stopColor="#00E5FF" />
+                  <stop offset="100%" stopColor="#117DDE" />
                 </linearGradient>
               </defs>
             </svg>
@@ -270,7 +270,7 @@ export function Roadmap() {
             {/* Starting Rhygen Logo Emblem (at X = 100, Y = 340) */}
             <div 
               style={{ left: `${startX}px`, top: `${centerY}px` }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-[#0c0d1b] border-2 border-white/20 rounded-full flex items-center justify-center z-30 shadow-[0_0_20px_rgba(0,229,255,0.2)]"
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-[#0c0d1b] border-2 border-white/20 rounded-full flex items-center justify-center z-30 shadow-[0_0_20px_rgba(17,125,222,0.25)]"
             >
               <img 
                 src="/logo_square.png" 
@@ -300,14 +300,14 @@ export function Roadmap() {
                       top: nodeY,
                       x: "-50%",
                       y: "-50%",
-                      borderColor: isActive ? milestone.color : isCompleted ? "#00E5FF" : "rgba(255,255,255,0.15)",
-                      backgroundColor: isCompleted ? "#00E5FF" : "#070710",
+                      borderColor: isActive ? milestone.color : isCompleted ? "#117DDE" : "rgba(255,255,255,0.15)",
+                      backgroundColor: isCompleted ? "#117DDE" : "#070710",
                       boxShadow: isActive ? `0 0 15px ${milestone.color}` : "none"
                     }}
                     className="absolute w-6 h-6 rounded-full border-2 z-20 flex items-center justify-center transition-all duration-300"
                   >
                     {isCompleted ? (
-                      <Check className="w-3.5 h-3.5 text-black" strokeWidth={4} />
+                      <Check className="w-3.5 h-3.5 text-white" strokeWidth={4} />
                     ) : isActive ? (
                       <div 
                         className="w-1.5 h-1.5 rounded-full" 
@@ -347,10 +347,10 @@ export function Roadmap() {
 
                       {/* Status Tag */}
                       <div 
-                        className="absolute top-0 left-0 px-3 py-1 rounded-br-lg text-[8px] font-black tracking-widest text-black uppercase"
+                        className="absolute top-0 left-0 px-3 py-1 rounded-br-lg text-[8px] font-black tracking-widest text-white uppercase"
                         style={{ 
                           backgroundColor: (isActive || isCompleted) ? milestone.color : "rgba(255,255,255,0.15)",
-                          color: (isActive || isCompleted) ? "#000" : "#fff"
+                          color: "#fff"
                         }}
                       >
                         {milestone.status}
@@ -406,7 +406,7 @@ export function Roadmap() {
                   {/* Circle Indicator */}
                   <div className="w-10 h-10 shrink-0 flex items-center justify-center">
                     {isCompleted ? (
-                      <div className="w-7 h-7 rounded-full bg-[#00E5FF] flex items-center justify-center text-black font-black text-xs shadow-[0_0_8px_rgba(0,229,255,0.3)]">
+                      <div className="w-7 h-7 rounded-full bg-[#117DDE] flex items-center justify-center text-white font-black text-xs shadow-[0_0_8px_rgba(17,125,222,0.35)]">
                         ✓
                       </div>
                     ) : isActive ? (

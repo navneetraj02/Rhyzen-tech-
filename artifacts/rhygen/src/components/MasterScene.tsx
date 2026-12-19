@@ -21,7 +21,7 @@ function SpeedRays() {
       pos[i * 3 + 1] = (Math.random() - 0.5) * 30;
       pos[i * 3 + 2] = Math.random() * -100;
 
-      const c = new THREE.Color(Math.random() > 0.5 ? "#117DDE" : "#00E5FF");
+      const c = new THREE.Color(Math.random() > 0.5 ? "#117DDE" : "#198cf2");
       col[i * 3] = c.r;
       col[i * 3 + 1] = c.g;
       col[i * 3 + 2] = c.b;
@@ -89,7 +89,7 @@ function ProblemWorld({ scrollProgress }: { scrollProgress: MotionValue<number> 
 
   return (
     <group ref={groupRef}>
-      <Sparkles count={14} scale={10} size={1.4} speed={0.25} color="#00E5FF" opacity={0.28} />
+      <Sparkles count={14} scale={10} size={1.4} speed={0.25} color="#117DDE" opacity={0.28} />
       {lines.map((pos, i) => (
         <mesh key={i} position={[pos.x, pos.y, -20]}>
           <boxGeometry args={[0.01, 0.01, 40]} />

@@ -126,9 +126,6 @@ export function EmployeeBlogPortal() {
   const mainSiteHomeUrl = useMemo(() => {
     if (typeof window === "undefined") return "/";
     const { hostname, protocol } = window.location;
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return `${protocol}//${hostname}:9876/`;
-    }
     if (hostname.startsWith("blog.") || hostname.startsWith("blogs.")) {
       const rootDomain = hostname.replace(/^blogs?\./, "");
       return `${protocol}//${rootDomain}/`;
@@ -139,9 +136,6 @@ export function EmployeeBlogPortal() {
   const mainSiteBlogUrl = useMemo(() => {
     if (typeof window === "undefined") return "/blog";
     const { hostname, protocol } = window.location;
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return `${protocol}//${hostname}:9876/blog`;
-    }
     if (hostname.startsWith("blog.") || hostname.startsWith("blogs.")) {
       const rootDomain = hostname.replace(/^blogs?\./, "");
       return `${protocol}//${rootDomain}/blog`;
@@ -823,7 +817,7 @@ export function EmployeeBlogPortal() {
                   required
                 />
                 <p className="text-[11px] text-white/40 font-mono">
-                  Team passcode for pre-listed members: <span className="text-cyan">RHYGEN2026</span>
+                  Use your account password or ask your team admin for the employee passcode.
                 </p>
               </div>
 

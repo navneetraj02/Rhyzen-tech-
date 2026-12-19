@@ -196,8 +196,8 @@ function useMaterials() {
       roughness: 0.4,
     });
     const cyanGlow = new THREE.MeshStandardMaterial({
-      color: "#00E5FF",
-      emissive: "#00E5FF",
+      color: "#117DDE",
+      emissive: "#117DDE",
       emissiveIntensity: 0.6,
       metalness: 0.6,
       roughness: 0.25,
@@ -225,7 +225,7 @@ function useMaterials() {
     });
     const led = new THREE.MeshStandardMaterial({
       color: "#ffffff",
-      emissive: "#00E5FF",
+      emissive: "#117DDE",
       emissiveIntensity: 2.0,
     });
     return {
@@ -651,7 +651,7 @@ function HeavyTruck({
           />
           <Hotspot
             position={[0, -0.05, -1.0]}
-            color="#00E5FF"
+            color="#117DDE"
             label="Battery Pack"
             partId="battery"
             onClick={onPartClick}
@@ -970,7 +970,7 @@ export function TruckModel({
           visible={exploded}
           position={[0, -1.1, -0.6]}
           label="Lithium-Ion Battery Pack"
-          labelColor="#00E5FF"
+          labelColor="#117DDE"
         >
           <BatteryPack mats={mats} />
         </PartGroup>

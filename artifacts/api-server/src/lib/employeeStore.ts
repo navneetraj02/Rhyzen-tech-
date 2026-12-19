@@ -140,19 +140,45 @@ function toPublicProfile(emp: StoredEmployee): EmployeeProfile {
   };
 }
 
+function getDefaultSeedPassword(name: string): string {
+  const first = name.trim().split(/\s+/)[0]?.toLowerCase() || "rhygen";
+  return `${first}#2026`;
+}
+
+function withSeedPassword(emp: StoredEmployee): StoredEmployee {
+  if (emp.passwordHash) return emp;
+  return {
+    ...emp,
+    passwordHash: hashPassword(getDefaultSeedPassword(emp.name)),
+  };
+}
+
 async function readJsonEmployees(): Promise<StoredEmployee[]> {
   await fs.mkdir(DATA_DIR, { recursive: true });
   try {
     const raw = await fs.readFile(EMPLOYEES_FILE, "utf8");
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      let changed = false;
+      const seedEmails = new Set(SEED_EMPLOYEES.map((e) => e.email.toLowerCase()));
+      const migrated = parsed.map((emp: StoredEmployee) => {
+        if (!emp.passwordHash && seedEmails.has(emp.email.toLowerCase())) {
+          changed = true;
+          return withSeedPassword(emp);
+        }
+        return emp;
+      });
+      if (changed) {
+        await fs.writeFile(EMPLOYEES_FILE, JSON.stringify(migrated, null, 2), "utf8");
+      }
+      return migrated;
     }
   } catch {
     // Initialize with seed employees
   }
-  await fs.writeFile(EMPLOYEES_FILE, JSON.stringify(SEED_EMPLOYEES, null, 2), "utf8");
-  return [...SEED_EMPLOYEES];
+  const seeded = SEED_EMPLOYEES.map(withSeedPassword);
+  await fs.writeFile(EMPLOYEES_FILE, JSON.stringify(seeded, null, 2), "utf8");
+  return seeded;
 }
 
 async function writeJsonEmployees(list: StoredEmployee[]): Promise<void> {
@@ -173,7 +199,7 @@ async function ensureEmployeesDbSeeded(): Promise<void> {
         role: emp.role,
         badge: emp.badge,
         avatarUrl: emp.image ?? null,
-        passwordHash: null,
+        passwordHash: hashPassword(getDefaultSeedPassword(emp.name)),
         isActive: true,
       })
       .onConflictDoNothing();
@@ -330,7 +356,9 @@ export async function authenticateEmployeeAccount(input: {
     if (rows.length > 0) {
       const emp = rows[0];
       const passwordOk = emp.passwordHash ? verifyPasswordHash(secret, emp.passwordHash) : false;
-      const passcodeOk = verifyEmployeePasscode(secret);
+      const passcodeOk = process.env.EMPLOYEE_PORTAL_PASSCODE
+        ? verifyEmployeePasscode(secret)
+        : !emp.passwordHash && verifyEmployeePasscode(secret);
       if (!passwordOk && !passcodeOk) return null;
 
       return {
@@ -361,7 +389,9 @@ export async function authenticateEmployeeAccount(input: {
   const emp = list.find((e) => e.email.toLowerCase() === email);
   if (emp) {
     const passwordOk = emp.passwordHash ? verifyPasswordHash(secret, emp.passwordHash) : false;
-    const passcodeOk = verifyEmployeePasscode(secret);
+    const passcodeOk = process.env.EMPLOYEE_PORTAL_PASSCODE
+      ? verifyEmployeePasscode(secret)
+      : !emp.passwordHash && verifyEmployeePasscode(secret);
     if (!passwordOk && !passcodeOk) return null;
     return toPublicProfile(emp);
   }

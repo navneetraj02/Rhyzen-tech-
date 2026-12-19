@@ -1,8 +1,11 @@
+import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Route, Switch, useLocation } from "wouter";
 import { MasterScene } from "./components/MasterScene";
 import { Navbar } from "./components/Navbar";
 import { CustomCursor } from "./components/CustomCursor";
+import { IntroSplash } from "./components/IntroSplash";
+import { WelcomeSection } from "./components/WelcomeSection";
 import { Hero } from "./components/Hero";
 import { Problem } from "./components/Problem";
 import { Solution } from "./components/Solution";
@@ -40,6 +43,7 @@ function HomePage() {
       transition={{ duration: 0.35 }}
       className="relative z-10 w-full overflow-x-clip"
     >
+      <WelcomeSection />
       <Hero />
       <Problem />
       <Solution />
@@ -60,6 +64,16 @@ function HomePage() {
 function App() {
   const [location] = useLocation();
   const isPortalHost = isEmployeePortalContext();
+  const [showIntro, setShowIntro] = useState(() => {
+    if (isPortalHost) return false;
+    if (typeof window === "undefined") return false;
+    const path = window.location.pathname;
+    return path === "/" || path === "";
+  });
+
+  const handleIntroComplete = useCallback(() => {
+    setShowIntro(false);
+  }, []);
 
   if (isPortalHost) {
     return (
@@ -71,15 +85,18 @@ function App() {
     );
   }
 
+  const showNavbar = location !== "/portal";
+
   return (
     <div className="relative bg-[#070710] selection:bg-[#117DDE] selection:text-white">
+      {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
       <CustomCursor />
       
       {/* Fixed 3D Orchestrator */}
       <MasterScene />
 
-      {/* Global Navigation */}
-      <Navbar />
+      {/* Global Navigation (hidden on Employee Portal so only the portal header shows) */}
+      {showNavbar && <Navbar />}
       
       {/* Routed Content */}
       <AnimatePresence mode="wait">

@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
+import { useLocation } from "wouter";
 
 export function Footer() {
+  const [, setLocation] = useLocation();
   return (
     <footer className="py-20 border-t border-white/5 bg-[#070710] relative z-10 overflow-hidden">
       
@@ -53,9 +55,16 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="flex gap-12 text-sm text-white/40 font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-12 text-sm text-white/40 font-medium">
             <a href="https://www.linkedin.com/company/rhygentech/" target="_blank" rel="noopener noreferrer" className="hover:text-violet transition-colors">LinkedIn</a>
             <a href="https://x.com/RuntimeBRT/status/1999851228973703676?s=20" target="_blank" rel="noopener noreferrer" className="hover:text-violet transition-colors">Twitter</a>
+            <button
+              type="button"
+              onClick={() => setLocation("/portal")}
+              className="hover:text-[#117DDE] transition-colors cursor-pointer"
+            >
+              Employee Portal
+            </button>
           </div>
 
           <div className="text-white/20 text-xs font-mono text-center md:text-right">

@@ -11,9 +11,9 @@ export function BusinessModel() {
       desc: "Direct sale of the physical hybrid powertrain system (motor, battery, ICE, HCU) to fleet operators for retrofitting existing trucks."
     },
     {
-      icon: <Cloud className="w-8 h-8 text-[#00E5FF]" />,
+      icon: <Cloud className="w-8 h-8 text-[#117DDE]" />,
       pill: "Recurring Revenue",
-      pillClass: "text-[#00E5FF] bg-[#00E5FF]/10 border-[#00E5FF]/20",
+      pillClass: "text-[#117DDE] bg-[#117DDE]/10 border-[#117DDE]/20",
       title: "AI SaaS Subscription",
       desc: "Monthly fee per truck for cloud telemetry, predictive maintenance, and continuous OTA efficiency updates from fleet-wide learning."
     },

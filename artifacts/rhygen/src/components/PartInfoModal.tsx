@@ -39,7 +39,7 @@ const PARTS: Record<PartId, PartInfo> = {
     id: "battery",
     name: "Modular Battery Pack",
     tag: "ENERGY STORAGE",
-    color: "#00E5FF",
+    color: "#117DDE",
     icon: <BatteryCharging className="w-5 h-5" />,
     intro:
       "A right-sized, swappable battery designed specifically for Indian fleet operations. Big enough to do real work — small enough not to kill payload or cost.",

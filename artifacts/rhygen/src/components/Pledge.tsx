@@ -13,13 +13,13 @@ export function Pledge() {
       <SectionReveal className="max-w-[1000px] w-full">
         <div className="relative p-[1px] rounded-[40px] overflow-hidden group">
           {/* THE ROTATING GLOW BORDER */}
-          <div className="absolute inset-[-20%] bg-[conic-gradient(from_0deg,transparent,transparent,rgba(0,229,255,0.4),transparent,transparent)] animate-[spin_6s_linear_infinite] group-hover:animate-[spin_3s_linear_infinite] group-hover:bg-[conic-gradient(from_0deg,transparent,transparent,rgba(0,229,255,1),transparent,transparent)] transition-all duration-1000" />
+          <div className="absolute inset-[-20%] bg-[conic-gradient(from_0deg,transparent,transparent,rgba(17,125,222,0.45),transparent,transparent)] animate-[spin_6s_linear_infinite] group-hover:animate-[spin_3s_linear_infinite] group-hover:bg-[conic-gradient(from_0deg,transparent,transparent,rgba(17,125,222,1),transparent,transparent)] transition-all duration-1000" />
           
           {/* MAIN CARD CONTENT */}
           <div className="glass-ui p-10 md:p-20 relative rounded-[39px] overflow-hidden border-white/[0.05] bg-[#0A0B14]/95">
             
             {/* Internal Geometric Glows */}
-            <div className="absolute top-0 right-0 w-72 h-72 bg-[radial-gradient(circle,rgba(0,229,255,0.12)_0%,transparent_70%)] opacity-70 pointer-events-none" />
+            <div className="absolute top-0 right-0 w-72 h-72 bg-[radial-gradient(circle,rgba(17,125,222,0.12)_0%,transparent_70%)] opacity-70 pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-72 h-72 bg-[radial-gradient(circle,rgba(17,125,222,0.12)_0%,transparent_70%)] opacity-70 pointer-events-none" />
 
             <div className="relative z-10">
@@ -29,20 +29,20 @@ export function Pledge() {
                 className="flex items-center gap-6 mb-16"
               >
                 <div className="w-12 h-[1px] bg-cyan" />
-                <span className="text-[11px] font-black text-cyan tracking-[8px] uppercase drop-shadow-[0_0_8px_rgba(0,229,255,0.5)]">The Rhygen Pledge</span>
+                <span className="text-[11px] font-black text-cyan tracking-[8px] uppercase drop-shadow-[0_0_8px_rgba(17,125,222,0.5)]">The Rhygen Pledge</span>
               </motion.div>
 
               <h3 className="text-[clamp(22px,3.2vw,42px)] font-bold text-white leading-[1.2] mb-16 tracking-tighter">
                 For every truck we ship, we commit to one promise:{" "}
                 <span className="relative inline-block mt-4 group">
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00E5FF] via-[#117DDE] to-[#00E5FF] bg-[length:200%_auto] animate-gradient-x font-black italic">
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#198cf2] via-[#117DDE] to-[#198cf2] bg-[length:200%_auto] animate-gradient-x font-black italic">
                     a cleaner breath, a kinder climate, and a better tomorrow
                   </span>
                   {/* Neon Underline Pulse */}
                   <motion.div 
                     animate={{ opacity: [0.3, 0.8, 0.3], width: ["0%", "100%", "0%"] }}
                     transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                    className="absolute -bottom-4 left-0 h-[2px] bg-gradient-to-r from-cyan to-violet shadow-[0_0_20px_rgba(0,229,255,0.8)]" 
+                    className="absolute -bottom-4 left-0 h-[2px] bg-gradient-to-r from-cyan to-violet shadow-[0_0_20px_rgba(17,125,222,0.8)]" 
                   />
                 </span>
                 <br />

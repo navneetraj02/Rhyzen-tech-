@@ -55,7 +55,7 @@ export function Hero() {
         >
           <button 
             onClick={scrollToVideo}
-            className="px-10 py-5 rounded-full bg-white text-black font-bold uppercase tracking-[4px] text-[12px] hover:bg-cyan transition-all hover:scale-110 active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.2)] cursor-pointer"
+            className="px-10 py-5 rounded-full bg-white text-black font-bold uppercase tracking-[4px] text-[12px] hover:bg-cyan hover:text-white transition-all hover:scale-110 active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.2)] cursor-pointer"
           >
             Explore Technology
           </button>

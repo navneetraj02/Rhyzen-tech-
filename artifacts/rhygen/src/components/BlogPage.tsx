@@ -3,12 +3,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
   Clock,
   Download,
   FileText,
   Heart,
   Paperclip,
+  PenLine,
   Search,
+  Share2,
   X,
 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -48,7 +51,81 @@ export function BlogPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [activePost, setActivePost] = useState<BlogPost | null>(null);
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const getPostShareUrl = (post: BlogPost) => {
+    if (typeof window === "undefined") return `/blog?post=${encodeURIComponent(post.slug || post.id)}`;
+    const url = new URL("/blog", window.location.origin);
+    url.searchParams.set("post", post.slug || post.id);
+    return url.toString();
+  };
+
+  const openPost = (post: BlogPost) => {
+    setActivePost(post);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("post", post.slug || post.id);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  };
+
+  const closePost = () => {
+    setActivePost(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("post");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  };
+
+  const copyTextToClipboard = async (text: string) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.left = "-9999px";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textArea);
+  };
+
+  const handleSharePost = async (post: BlogPost, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const shareUrl = getPostShareUrl(post);
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: post.title,
+          text: post.excerpt,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        // Fallback to clipboard copy if share sheet fails
+      }
+    }
+
+    try {
+      await copyTextToClipboard(shareUrl);
+      setCopiedPostId(post.id);
+      showToast("Blog link copied! Ready to share.");
+      setTimeout(() => {
+        setCopiedPostId((prev) => (prev === post.id ? null : prev));
+      }, 2200);
+    } catch {
+      showToast("Could not copy link automatically. Please copy the URL from your address bar.");
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -69,6 +146,17 @@ export function BlogPage() {
       .then((serverPosts) => {
         if (!active) return;
         setPosts(serverPosts);
+        if (typeof window !== "undefined") {
+          const postParam = new URLSearchParams(window.location.search).get("post");
+          if (postParam) {
+            const matched = serverPosts.find(
+              (p) => p.slug === postParam || p.id === postParam
+            );
+            if (matched) {
+              setActivePost(matched);
+            }
+          }
+        }
         setLoading(false);
       })
       .catch(() => {
@@ -114,7 +202,7 @@ export function BlogPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setActivePost(null);
+        closePost();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -188,14 +276,23 @@ export function BlogPage() {
       className="relative z-10 min-h-screen w-full pt-24 md:pt-32 pb-10"
     >
       <div className="container mx-auto px-4 sm:px-6 md:px-10 max-w-[1280px]">
-        {/* Top Bar: Back */}
-        <div className="flex items-center justify-between gap-4 mb-6 md:mb-8">
+        {/* Top Bar: Back & Employee Portal */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6 md:mb-8">
           <button
             onClick={() => setLocation("/")}
             className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-[2.5px] sm:tracking-[3px] text-white/60 hover:text-cyan transition-colors cursor-pointer group"
           >
             <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-300 group-hover:-translate-x-1" />
             Back to RHYGEN
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLocation("/portal")}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.04] hover:bg-[#117DDE]/15 border border-white/10 hover:border-[#117DDE]/50 text-[11px] sm:text-xs font-bold uppercase tracking-[2px] text-white/70 hover:text-white transition-all cursor-pointer"
+          >
+            <PenLine className="w-3.5 h-3.5 text-[#117DDE]" />
+            Employee Portal
           </button>
         </div>
 
@@ -284,7 +381,7 @@ export function BlogPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 whileHover={{ y: -3 }}
-                onClick={() => setActivePost(featuredPost)}
+                onClick={() => openPost(featuredPost)}
                 className="glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 md:p-9 border border-white/10 hover:border-[#117DDE]/50 transition-all duration-300 cursor-pointer group relative overflow-hidden"
               >
                 <div className="absolute -top-24 -right-24 w-72 h-72 bg-[#117DDE]/10 rounded-full blur-[90px] pointer-events-none group-hover:bg-[#117DDE]/20 transition-colors duration-500" />
@@ -357,7 +454,28 @@ export function BlogPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5 sm:gap-3">
+                        <button
+                          type="button"
+                          onClick={(e) => handleSharePost(featuredPost, e)}
+                          title="Share blog link"
+                          aria-label={`Share ${featuredPost.title}`}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                            copiedPostId === featuredPost.id
+                              ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                              : "bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-[#117DDE]/50"
+                          }`}
+                        >
+                          {copiedPostId === featuredPost.id ? (
+                            <Check className="w-3.5 h-3.5 text-[#117DDE]" />
+                          ) : (
+                            <Share2 className="w-3.5 h-3.5" />
+                          )}
+                          <span className="hidden sm:inline">
+                            {copiedPostId === featuredPost.id ? "Copied" : "Share"}
+                          </span>
+                        </button>
+
                         <button
                           onClick={(e) => handleToggleLike(featuredPost.id, e)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
@@ -414,7 +532,7 @@ export function BlogPage() {
                           ease: [0.16, 1, 0.3, 1],
                         }}
                         whileHover={{ y: -4 }}
-                        onClick={() => setActivePost(post)}
+                        onClick={() => openPost(post)}
                         className="glass-ui rounded-2xl sm:rounded-[24px] p-5 sm:p-6 border border-white/10 hover:border-[#117DDE]/50 transition-all duration-300 cursor-pointer flex flex-col justify-between group relative overflow-hidden"
                       >
                         <div>
@@ -470,21 +588,41 @@ export function BlogPage() {
                             </div>
                           </div>
 
-                          <button
-                            onClick={(e) => handleToggleLike(post.id, e)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0 ${
-                              likedIds[post.id]
-                                ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
-                                : "bg-white/5 border-white/10 text-white/55 hover:text-white"
-                            }`}
-                          >
-                            <Heart
-                              className={`w-3 h-3 ${
-                                likedIds[post.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => handleSharePost(post, e)}
+                              title="Share blog link"
+                              aria-label={`Share ${post.title}`}
+                              className={`inline-flex items-center justify-center p-1.5 rounded-full border transition-all cursor-pointer shrink-0 ${
+                                copiedPostId === post.id
+                                  ? "bg-[#117DDE]/20 border-[#117DDE] text-[#117DDE]"
+                                  : "bg-white/5 border-white/10 text-white/55 hover:text-white hover:border-[#117DDE]/50"
                               }`}
-                            />
-                            {post.likes}
-                          </button>
+                            >
+                              {copiedPostId === post.id ? (
+                                <Check className="w-3 h-3" />
+                              ) : (
+                                <Share2 className="w-3 h-3" />
+                              )}
+                            </button>
+
+                            <button
+                              onClick={(e) => handleToggleLike(post.id, e)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0 ${
+                                likedIds[post.id]
+                                  ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                                  : "bg-white/5 border-white/10 text-white/55 hover:text-white"
+                              }`}
+                            >
+                              <Heart
+                                className={`w-3 h-3 ${
+                                  likedIds[post.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                                }`}
+                              />
+                              {post.likes}
+                            </button>
+                          </div>
                         </div>
                       </motion.article>
                     );
@@ -506,7 +644,7 @@ export function BlogPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            onClick={() => setActivePost(null)}
+            onClick={closePost}
             className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-xl flex items-center justify-center p-3 sm:p-5 md:p-8"
           >
             <motion.div
@@ -518,7 +656,7 @@ export function BlogPage() {
               className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#0B0C18] border border-white/15 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-10 relative shadow-[0_25px_70px_rgba(0,0,0,0.75)]"
             >
               <button
-                onClick={() => setActivePost(null)}
+                onClick={closePost}
                 className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
                 aria-label="Close article"
               >
@@ -571,21 +709,45 @@ export function BlogPage() {
                   </div>
                 </div>
 
-                <button
-                  onClick={() => handleToggleLike(activePost.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                    likedIds[activePost.id]
-                      ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
-                      : "bg-white/5 border-white/10 text-white/70 hover:text-white"
-                  }`}
-                >
-                  <Heart
-                    className={`w-3.5 h-3.5 ${
-                      likedIds[activePost.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSharePost(activePost)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                      copiedPostId === activePost.id
+                        ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                        : "bg-white/5 border-white/10 text-white/70 hover:text-white hover:border-[#117DDE]/50"
                     }`}
-                  />
-                  {activePost.likes} Likes
-                </button>
+                  >
+                    {copiedPostId === activePost.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#117DDE]" />
+                        Copied Link
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="w-3.5 h-3.5" />
+                        Share
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => handleToggleLike(activePost.id)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                      likedIds[activePost.id]
+                        ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                        : "bg-white/5 border-white/10 text-white/70 hover:text-white"
+                    }`}
+                  >
+                    <Heart
+                      className={`w-3.5 h-3.5 ${
+                        likedIds[activePost.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                      }`}
+                    />
+                    {activePost.likes} Likes
+                  </button>
+                </div>
               </div>
 
               {/* Attached Images Gallery — Constrained height so images never dominate screen */}
