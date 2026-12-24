@@ -1,5 +1,5 @@
 /* Cinematic RHYGEN Design System */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Poppins:wght@400;500;600;700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&family=Space+Grotesk:wght@400;600;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -196,24 +196,66 @@ html {
   color: #7b70ff;
   text-decoration: underline;
 }
+.rich-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 12px 0;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 9, 20, 0.65);
+}
+.rich-table-scroll table {
+  width: 100%;
+  min-width: 340px;
+  border-collapse: collapse;
+  margin: 0 !important;
+  font-size: 13px;
+}
+.rich-table-scroll th,
+.rich-table-scroll td {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.rich-table-scroll th {
+  background: rgba(75, 62, 255, 0.25);
+  color: #ffffff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rich-table-scroll td {
+  color: #cbd2e6;
+}
+.rich-table-scroll tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
 .rich-blog-content table {
   width: 100%;
   border-collapse: collapse;
   margin: 12px 0;
-  display: table;
-  overflow-x: auto;
+  font-size: 0.92em;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  overflow: hidden;
 }
 .rich-blog-content th,
 .rich-blog-content td {
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 8px 12px;
-  min-width: 60px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 9px 12px;
+  min-width: 64px;
   vertical-align: top;
+  word-break: break-word;
 }
 .rich-blog-content th {
-  background: rgba(75, 62, 255, 0.22);
+  background: rgba(75, 62, 255, 0.25);
   color: #ffffff;
   font-weight: 700;
+}
+.rich-blog-content tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.025);
 }
 .rich-blog-content hr {
   border: none;

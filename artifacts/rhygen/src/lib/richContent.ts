@@ -194,5 +194,40 @@ export function sanitizeBlogHtml(html: string): string {
   };
 
   cleanNode(doc.body);
+
+  // Wrap every table in a horizontally scrollable container so tables never overflow on small phones
+  doc.body.querySelectorAll("table").forEach((table) => {
+    if (table.parentElement?.classList.contains("rich-table-scroll")) return;
+    const wrapper = doc.createElement("div");
+    wrapper.className = "rich-table-scroll";
+    table.parentNode?.insertBefore(wrapper, table);
+    wrapper.appendChild(table);
+  });
+
   return doc.body.innerHTML;
+}
+
+export function extractFirstTableHtml(content: string): string | null {
+  if (!content || !/<table\b/i.test(content)) return null;
+  if (typeof window === "undefined" || typeof DOMParser === "undefined") {
+    const match = content.match(/<table[\s\S]*?<\/table>/i);
+    return match ? sanitizeBlogHtml(match[0]) : null;
+  }
+  const doc = new DOMParser().parseFromString(content, "text/html");
+  const table = doc.body.querySelector("table");
+  if (!table) return null;
+  return sanitizeBlogHtml(table.outerHTML);
+}
+
+export function getCardSummaryText(content: string, fallbackExcerpt: string): string {
+  if (!content || !/<table\b/i.test(content)) {
+    return fallbackExcerpt;
+  }
+  // Remove tables when generating card summary text so cell values don't dump as "Header 1 Cell Cell"
+  const withoutTables = content.replace(/<table[\s\S]*?<\/table>/gi, " ");
+  const text = stripHtmlToText(withoutTables);
+  if (text.length > 0) {
+    return text.length > 165 ? `${text.slice(0, 162).trim()}...` : text;
+  }
+  return "";
 }

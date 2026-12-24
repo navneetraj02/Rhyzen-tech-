@@ -117,6 +117,7 @@ export function EmployeeBlogPortal() {
   // Studio posts state
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
+  const [studioTab, setStudioTab] = useState<"write" | "posts">("write");
 
   // Composer state
   const [title, setTitle] = useState("");
@@ -533,10 +534,8 @@ export function EmployeeBlogPortal() {
     );
   }
 
-  // SCREEN 1: BESPOKE EDITORIAL WELCOME SCREEN (No generic AI boxes, no blogs.rhygentech.com badge)
+  // SCREEN 1: CLEAN WELCOME SCREEN (No published posts shown here)
   if (screen === "welcome") {
-    const recentDispatches = posts.slice(0, 2);
-
     return (
       <motion.div
         initial={{ opacity: 0 }}
@@ -569,132 +568,76 @@ export function EmployeeBlogPortal() {
           </div>
         </header>
 
-        {/* Main Editorial Grid */}
-        <div className="flex-1 flex items-center">
-          <div className="container mx-auto px-5 sm:px-8 md:px-12 max-w-[1360px] py-12 md:py-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-              {/* Left Column: Crisp Editorial Copy & Actions */}
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-7"
-              >
-                <div className="flex items-center gap-3 mb-6">
-                  <span className="w-8 h-[1px] bg-[#4b3eff]" />
-                  <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#4b3eff]">
-                    Team Publishing Desk
-                  </span>
-                </div>
+        {/* Clean Centered Editorial Intro */}
+        <div className="flex-1 flex items-center justify-center">
+          <div className="container mx-auto px-5 sm:px-8 md:px-12 max-w-[900px] py-12 md:py-16 text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col items-center"
+            >
+              <div className="flex items-center gap-3 mb-6">
+                <span className="w-8 h-[1px] bg-[#4b3eff]" />
+                <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#4b3eff]">
+                  Team Publishing Desk
+                </span>
+                <span className="w-8 h-[1px] bg-[#4b3eff]" />
+              </div>
 
-                <h1 className="text-[clamp(30px,4.6vw,58px)] font-black text-white tracking-tight leading-[1.06] mb-6">
-                  Write from the lab. <br />
-                  <span className="text-white/50 font-semibold">
-                    Publish straight to the road.
-                  </span>
-                </h1>
+              <h1 className="text-[clamp(30px,5vw,60px)] font-black text-white tracking-tight leading-[1.06] mb-6">
+                Write from the lab. <br />
+                <span className="text-white/50 font-semibold">
+                  Publish straight to the road.
+                </span>
+              </h1>
 
-                <p className="text-sm sm:text-base md:text-lg text-[#A0A8C0] font-light leading-relaxed max-w-xl mb-9">
-                  Every dyno run, HCU tuning note, and highway trial starts here. Sign in with your RHYGEN account or create one with your work email to publish articles, photos, and engineering files.
-                </p>
+              <p className="text-sm sm:text-base md:text-lg text-[#A0A8C0] font-light leading-relaxed max-w-xl mb-9">
+                Every dyno run, HCU tuning note, and highway trial starts here. Sign in with your RHYGEN account or create one with your work email to publish rich articles, tables, shapes, images, videos, and engineering files.
+              </p>
 
-                <div className="flex flex-wrap items-center gap-3.5">
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      setAuthTab("signin");
-                      setAuthError(null);
-                      setAuthInfo(null);
-                      setScreen("auth");
-                    }}
-                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(75,62,255,0.38)] transition-all cursor-pointer"
-                  >
-                    Employee Sign In
-                    <ArrowRight className="w-4 h-4" />
-                  </motion.button>
+              <div className="flex flex-wrap items-center justify-center gap-3.5">
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setAuthTab("signin");
+                    setAuthError(null);
+                    setAuthInfo(null);
+                    setScreen("auth");
+                  }}
+                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(75,62,255,0.38)] transition-all cursor-pointer"
+                >
+                  Employee Sign In
+                  <ArrowRight className="w-4 h-4" />
+                </motion.button>
 
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      setAuthTab("signup");
-                      setAuthError(null);
-                      setAuthInfo(null);
-                      setScreen("auth");
-                    }}
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 text-xs font-bold uppercase tracking-[2px] text-white transition-all cursor-pointer"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-cyan" />
-                    Create Account
-                  </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setAuthTab("signup");
+                    setAuthError(null);
+                    setAuthInfo(null);
+                    setScreen("auth");
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 text-xs font-bold uppercase tracking-[2px] text-white transition-all cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5 text-cyan" />
+                  Create Account
+                </motion.button>
 
-                  <a
-                    href={mainSiteBlogUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold text-white/55 hover:text-cyan transition-colors"
-                  >
-                    Read Published Blog
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </motion.div>
-
-              {/* Right Column: Grounded Recent Dispatches Panel */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                className="lg:col-span-5"
-              >
-                <div className="rounded-3xl bg-[#0B0C18]/90 border border-white/10 p-6 sm:p-7 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-                  <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/10">
-                    <span className="text-[11px] font-bold uppercase tracking-[2.5px] text-white/50">
-                      Recent Team Dispatches
-                    </span>
-                    <span className="text-[11px] font-mono text-[#4b3eff]">
-                      {posts.length} Published
-                    </span>
-                  </div>
-
-                  {recentDispatches.length === 0 ? (
-                    <p className="text-xs text-white/45 py-8 text-center">
-                      No dispatches published yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-4">
-                      {recentDispatches.map((post) => (
-                        <div
-                          key={post.id}
-                          className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.07]"
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#4b3eff]">
-                              {post.category}
-                            </span>
-                            <span className="text-[10px] font-mono text-white/40">
-                              {post.publishedAt}
-                            </span>
-                          </div>
-                          <p className="text-sm font-bold text-white leading-snug mb-2">
-                            {post.title}
-                          </p>
-                          <p className="text-[11px] text-white/50">
-                            {post.authorName} · {post.readTime}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/45">
-                    <span>Supports photos, PDFs & engineering data</span>
-                    <span className="text-cyan font-mono">Instant Publish</span>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
+                <a
+                  href={mainSiteBlogUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold text-white/55 hover:text-cyan transition-colors"
+                >
+                  Read Published Blog
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </motion.div>
           </div>
         </div>
       </motion.div>
@@ -1043,11 +986,39 @@ export function EmployeeBlogPortal() {
         </div>
       </header>
 
-      {/* Main Two-Column Portal Body */}
-      <main className="container mx-auto px-4 sm:px-6 md:px-10 max-w-[1400px] py-6 sm:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
-          {/* Left 7 Columns: Employee Blog Composer */}
-          <section className="lg:col-span-7 !min-h-0 !p-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 md:p-9 border border-white/10">
+      {/* Full-Width Portal Body with Clean Tab Switcher */}
+      <main className="container mx-auto px-3 sm:px-6 md:px-10 max-w-[1200px] py-6 sm:py-8">
+        <div className="inline-flex items-center gap-1.5 p-1 rounded-full bg-white/[0.04] border border-white/10 mb-6">
+          <button
+            type="button"
+            onClick={() => setStudioTab("write")}
+            className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              studioTab === "write"
+                ? "bg-[#4b3eff] text-white shadow-[0_0_18px_rgba(75,62,255,0.45)]"
+                : "text-white/60 hover:text-white"
+            }`}
+          >
+            <PenLine className="w-3.5 h-3.5" />
+            Write Post
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioTab("posts")}
+            className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              studioTab === "posts"
+                ? "bg-[#4b3eff] text-white shadow-[0_0_18px_rgba(75,62,255,0.45)]"
+                : "text-white/60 hover:text-white"
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Published Posts ({posts.length})
+          </button>
+        </div>
+
+        <div className="w-full">
+          {/* Full-Width Employee Blog Composer */}
+          {studioTab === "write" && (
+          <section className="w-full !min-h-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-4 sm:p-7 md:p-10 border border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
               <div>
                 <div className="inline-flex items-center gap-2 text-[#4b3eff] text-[11px] font-bold uppercase tracking-[2.5px] mb-1">
@@ -1449,9 +1420,11 @@ export function EmployeeBlogPortal() {
               </form>
             )}
           </section>
+          )}
 
-          {/* Right 5 Columns: Published Posts Manager */}
-          <section className="lg:col-span-5 !min-h-0 !p-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 border border-white/10">
+          {/* Full-Width Published Posts Manager Tab */}
+          {studioTab === "posts" && (
+          <section className="w-full !min-h-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-4 sm:p-7 md:p-9 border border-white/10">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div>
                 <h2 className="text-base sm:text-lg font-extrabold text-white">
@@ -1483,7 +1456,7 @@ export function EmployeeBlogPortal() {
                 No matching posts found.
               </p>
             ) : (
-              <div className="space-y-3 max-h-[660px] overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 <AnimatePresence mode="popLayout">
                   {filteredPosts.map((post) => (
                     <motion.div
@@ -1532,6 +1505,7 @@ export function EmployeeBlogPortal() {
               </div>
             )}
           </section>
+          )}
         </div>
       </main>
 

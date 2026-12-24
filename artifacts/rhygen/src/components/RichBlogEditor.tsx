@@ -13,6 +13,8 @@ import {
   Link2,
   List,
   ListOrdered,
+  Maximize2,
+  Minimize2,
   Minus,
   Palette,
   Quote,
@@ -60,19 +62,22 @@ const HIGHLIGHT_COLORS = [
 ];
 
 const FONT_OPTIONS = [
-  { label: "Inter (Sans)", value: "Inter, sans-serif" },
+  { label: "Inter (Sans)", value: "'Inter', sans-serif" },
+  { label: "Roboto", value: "'Roboto', sans-serif" },
+  { label: "Poppins", value: "'Poppins', sans-serif" },
+  { label: "Montserrat", value: "'Montserrat', sans-serif" },
+  { label: "Space Grotesk", value: "'Space Grotesk', sans-serif" },
+  { label: "Playfair Display", value: "'Playfair Display', serif" },
+  { label: "Merriweather", value: "'Merriweather', serif" },
+  { label: "Lora (Serif)", value: "'Lora', serif" },
   { label: "Georgia (Serif)", value: "Georgia, serif" },
-  { label: "Monospace", value: "ui-monospace, SFMono-Regular, Menlo, monospace" },
+  { label: "JetBrains Mono", value: "'JetBrains Mono', monospace" },
+  { label: "Courier New", value: "'Courier New', monospace" },
+  { label: "Caveat (Script)", value: "'Caveat', cursive" },
 ];
 
-const FONT_SIZES = [
-  { label: "12", cmd: "2" },
-  { label: "14", cmd: "3" },
-  { label: "16", cmd: "3" },
-  { label: "18", cmd: "4" },
-  { label: "22", cmd: "5" },
-  { label: "28", cmd: "6" },
-  { label: "36", cmd: "7" },
+const FONT_SIZE_PRESETS = [
+  8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72,
 ];
 
 const SHAPE_PRESETS = [
@@ -133,6 +138,8 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
   >(null);
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
+  const [customFontSize, setCustomFontSize] = useState("16");
+  const [expanded, setExpanded] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [insideTable, setInsideTable] = useState(false);
@@ -319,20 +326,36 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
     setOpenMenu(null);
   };
 
-  const handleFontSizePx = (px: string) => {
+  const applyCustomFontSizePx = (rawPx: string | number) => {
+    const num = Math.max(6, Math.min(120, Math.round(Number(rawPx) || 16)));
+    setCustomFontSize(String(num));
     restoreSelection();
-    const opt = FONT_SIZES.find((s) => s.label === px);
-    if (!opt) return;
-    document.execCommand("fontSize", false, opt.cmd);
-    // Replace legacy <font size=".."> tags inside editor with exact px font-size
-    const el = editorRef.current;
-    if (el) {
-      el.querySelectorAll(`font[size="${opt.cmd}"]`).forEach((node) => {
-        const span = document.createElement("span");
-        span.style.fontSize = `${px}px`;
-        span.innerHTML = node.innerHTML;
-        node.replaceWith(span);
-      });
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+
+    if (range.collapsed) {
+      // Insert a styled zero-width-space span so typing immediately uses the exact px size
+      const span = document.createElement("span");
+      span.style.fontSize = `${num}px`;
+      span.innerHTML = "\u200B";
+      range.insertNode(span);
+      const next = document.createRange();
+      next.setStart(span.firstChild!, 1);
+      next.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(next);
+    } else {
+      document.execCommand("fontSize", false, "7");
+      const el = editorRef.current;
+      if (el) {
+        el.querySelectorAll('font[size="7"]').forEach((node) => {
+          const span = document.createElement("span");
+          span.style.fontSize = `${num}px`;
+          span.innerHTML = node.innerHTML;
+          node.replaceWith(span);
+        });
+      }
     }
     saveSelection();
     emitChange();
@@ -346,7 +369,13 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
   const wordCount = stripHtmlToText(value).split(/\s+/).filter(Boolean).length;
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-white/[0.03] overflow-hidden focus-within:border-[#4b3eff] transition-colors">
+    <div
+      className={
+        expanded
+          ? "fixed inset-3 sm:inset-6 z-[300] flex flex-col rounded-2xl border border-[#4b3eff]/60 bg-[#090A14] shadow-[0_30px_90px_rgba(0,0,0,0.85)] overflow-hidden"
+          : "rounded-2xl border border-white/15 bg-white/[0.03] overflow-hidden focus-within:border-[#4b3eff] transition-colors"
+      }
+    >
       {/* Google Docs-style Rich Toolbar */}
       <div className="border-b border-white/10 bg-[#0D0E1D]/95 p-2 space-y-1.5 relative z-20">
         {/* Row 1: History, Style, Font, Size, Basic Formatting, Colors */}
@@ -377,25 +406,47 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
 
           <select
             aria-label="Font Family"
-            defaultValue="Inter, sans-serif"
+            defaultValue="'Inter', sans-serif"
             onChange={(e) => exec("fontName", e.target.value)}
-            className={`${selectCls} hidden sm:inline-block`}
+            className={`${selectCls} max-w-[130px] sm:max-w-[150px]`}
           >
             {FONT_OPTIONS.map((f) => (
               <option key={f.label} value={f.value} className="bg-[#0B0C18]">{f.label}</option>
             ))}
           </select>
 
-          <select
-            aria-label="Font Size"
-            defaultValue="16"
-            onChange={(e) => handleFontSizePx(e.target.value)}
-            className={selectCls}
-          >
-            {FONT_SIZES.map((s) => (
-              <option key={s.label} value={s.label} className="bg-[#0B0C18]">{s.label}px</option>
-            ))}
-          </select>
+          <div className="inline-flex items-center gap-1 bg-white/[0.05] border border-white/10 rounded-lg px-1.5 py-0.5">
+            <select
+              aria-label="Font Size Preset"
+              value={FONT_SIZE_PRESETS.includes(Number(customFontSize)) ? customFontSize : ""}
+              onChange={(e) => {
+                if (e.target.value) applyCustomFontSizePx(e.target.value);
+              }}
+              className="bg-transparent text-[11px] sm:text-xs text-white focus:outline-none cursor-pointer"
+            >
+              <option value="" className="bg-[#0B0C18]">px</option>
+              {FONT_SIZE_PRESETS.map((sz) => (
+                <option key={sz} value={String(sz)} className="bg-[#0B0C18]">{sz}px</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min={6}
+              max={120}
+              aria-label="Custom Font Size (px)"
+              value={customFontSize}
+              onChange={(e) => setCustomFontSize(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyCustomFontSizePx(customFontSize);
+                }
+              }}
+              onBlur={() => applyCustomFontSizePx(customFontSize)}
+              className="w-10 bg-black/30 border border-white/10 rounded px-1 py-0.5 text-[11px] text-white text-center focus:outline-none focus:border-[#4b3eff]"
+              title="Custom font size in px (6–120), press Enter"
+            />
+          </div>
 
           <span className="w-[1px] h-5 bg-white/10 mx-1" />
 
@@ -686,14 +737,23 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
               </button>
             </div>
           )}
+          {/* Expand / Fullscreen Writing Mode */}
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className={`${toolBtn} ml-auto`}
+            title={expanded ? "Exit Fullscreen" : "Expand Writing Pad"}
+          >
+            {expanded ? <Minimize2 className="w-3.5 h-3.5 text-[#4b3eff]" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </div>
 
       {/* Writing Canvas */}
-      <div className="relative" onClick={() => openMenu && setOpenMenu(null)}>
+      <div className={`relative ${expanded ? "flex-1 flex flex-col min-h-0" : ""}`} onClick={() => openMenu && setOpenMenu(null)}>
         {isEmpty && (
-          <div className="pointer-events-none absolute top-4 left-4 right-4 text-sm text-white/30 leading-relaxed">
-            {placeholder || "Start writing your article... Use the toolbar above for headings, bold, underline, alignment, tables, shapes, links, and more."}
+          <div className="pointer-events-none absolute top-5 left-5 right-5 text-sm sm:text-base text-white/30 leading-relaxed">
+            {placeholder || "Start writing your article... Use the toolbar above for headings, fonts, custom sizes, bold, underline, alignment, tables, shapes, links, and more."}
           </div>
         )}
         <div
@@ -707,7 +767,9 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
           }}
           onMouseUp={saveSelection}
           onKeyUp={saveSelection}
-          className="rich-blog-content min-h-[260px] max-h-[540px] overflow-y-auto px-4 py-4 text-sm sm:text-base text-white/90 focus:outline-none leading-relaxed"
+          className={`rich-blog-content overflow-y-auto px-4 sm:px-6 py-5 text-sm sm:text-base text-white/90 focus:outline-none leading-relaxed resize-y ${
+            expanded ? "flex-1 min-h-0" : "min-h-[420px] sm:min-h-[520px] md:min-h-[600px] max-h-[85vh]"
+          }`}
         />
       </div>
 

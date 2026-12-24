@@ -16,7 +16,12 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Footer } from "./Footer";
-import { isHtmlContent, sanitizeBlogHtml } from "../lib/richContent";
+import {
+  extractFirstTableHtml,
+  getCardSummaryText,
+  isHtmlContent,
+  sanitizeBlogHtml,
+} from "../lib/richContent";
 import {
   connectBlogStream,
   fetchBlogPosts,
@@ -466,9 +471,26 @@ export function BlogPage() {
                       {featuredPost.title}
                     </h2>
 
-                    <p className="text-[#A0A8C0] text-sm sm:text-base font-light leading-relaxed max-w-3xl">
-                      {featuredPost.excerpt}
-                    </p>
+                    {(() => {
+                      const tablePreview = extractFirstTableHtml(featuredPost.content);
+                      const cleanSummary = getCardSummaryText(featuredPost.content, featuredPost.excerpt);
+                      return (
+                        <>
+                          {cleanSummary && (
+                            <p className="text-[#A0A8C0] text-sm sm:text-base font-light leading-relaxed max-w-3xl">
+                              {cleanSummary}
+                            </p>
+                          )}
+                          {tablePreview && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-full max-h-[220px] overflow-y-auto rounded-xl"
+                              dangerouslySetInnerHTML={{ __html: tablePreview }}
+                            />
+                          )}
+                        </>
+                      );
+                    })()}
 
                     <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
@@ -606,9 +628,26 @@ export function BlogPage() {
                             {post.title}
                           </h3>
 
-                          <p className="text-xs sm:text-sm text-[#A0A8C0] font-light leading-relaxed mb-5 line-clamp-3">
-                            {post.excerpt}
-                          </p>
+                          {(() => {
+                            const tablePreview = extractFirstTableHtml(post.content);
+                            const cleanSummary = getCardSummaryText(post.content, post.excerpt);
+                            return (
+                              <>
+                                {cleanSummary && (
+                                  <p className="text-xs sm:text-sm text-[#A0A8C0] font-light leading-relaxed mb-4 line-clamp-3">
+                                    {cleanSummary}
+                                  </p>
+                                )}
+                                {tablePreview && (
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-full max-h-[150px] overflow-y-auto rounded-xl mb-4"
+                                    dangerouslySetInnerHTML={{ __html: tablePreview }}
+                                  />
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
 
                         <div className="pt-3.5 border-t border-white/10 flex items-center justify-between gap-3">

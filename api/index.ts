@@ -895,9 +895,18 @@ export default async function handler(
         return;
       }
 
+      const plainWithoutTables = content
+        .replace(/<table[\s\S]*?<\/table>/gi, " ")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       const excerpt =
         String(body.excerpt || "").trim() ||
-        (plainTextContent.length > 165 ? `${plainTextContent.slice(0, 162).trim()}...` : plainTextContent);
+        (plainWithoutTables.length > 0
+          ? plainWithoutTables.length > 165
+            ? `${plainWithoutTables.slice(0, 162).trim()}...`
+            : plainWithoutTables
+          : "View full article details.");
       const tag = String(body.tag || "Team Update").trim().slice(0, 40) || "Team Update";
       const authorBadge = (authEmployee.badge || String(body.authorBadge || "RHYGEN")).trim().slice(0, 32) || "RHYGEN";
       const authorImage = authEmployee.image ?? (body.authorImage ? String(body.authorImage).trim() : null);

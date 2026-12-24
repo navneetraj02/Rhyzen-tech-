@@ -270,9 +270,18 @@ export async function listBlogPosts(): Promise<BlogPostDTO[]> {
 export async function createBlogPost(input: CreateBlogInput): Promise<BlogPostDTO> {
   const cleanContent = input.content.trim();
   const plainText = cleanContent.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const plainWithoutTables = cleanContent
+    .replace(/<table[\s\S]*?<\/table>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   const excerpt =
     input.excerpt?.trim() ||
-    (plainText.length > 165 ? `${plainText.slice(0, 162).trim()}...` : plainText);
+    (plainWithoutTables.length > 0
+      ? plainWithoutTables.length > 165
+        ? `${plainWithoutTables.slice(0, 162).trim()}...`
+        : plainWithoutTables
+      : "View full article details.");
   const readTime = estimateReadTime(plainText);
   const slug = makeSlug(input.title);
   const tag = input.tag?.trim() || "Team Update";
