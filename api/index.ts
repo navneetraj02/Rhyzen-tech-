@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
