@@ -105,7 +105,7 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
               duration: isZooming ? 1.8 : 1.5,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="absolute w-[min(92vw,720px)] h-[min(92vw,720px)] rounded-full bg-[radial-gradient(circle,rgba(17,125,222,0.42)_0%,rgba(17,125,222,0.1)_42%,transparent_72%)] pointer-events-none"
+            className="absolute w-[min(92vw,720px)] h-[min(92vw,720px)] rounded-full bg-[radial-gradient(circle,rgba(75,62,255,0.42)_0%,rgba(75,62,255,0.1)_42%,transparent_72%)] pointer-events-none"
           />
 
           {/* Center RHYGEN Logo — Appears Smoothly, Drifts Forward, Then Zooms & Merges Into Screen */}
@@ -139,10 +139,10 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
             <img
               src="/logo_square.png"
               alt="RHYGEN Logo"
-              className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 object-contain drop-shadow-[0_0_38px_rgba(17,125,222,0.68)]"
+              className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 object-contain drop-shadow-[0_0_38px_rgba(75,62,255,0.68)]"
             />
             <span className="inline-block text-[clamp(38px,7.5vw,76px)] font-black tracking-tighter leading-[0.86]">
-              <span className="text-[#117DDE] [text-shadow:0_0_28px_rgba(17,125,222,0.75)]">
+              <span className="text-[#4b3eff] [text-shadow:0_0_28px_rgba(75,62,255,0.75)]">
                 R
               </span>
               <span className="text-white [text-shadow:0_0_24px_rgba(255,255,255,0.2)]">

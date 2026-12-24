@@ -11,7 +11,7 @@ export function TruckBox() {
       <Canvas dpr={[1, 2]} camera={{ position: [5, 2, 5], fov: 45 }}>
         <Suspense fallback={null}>
           <ambientLight intensity={0.5} />
-          <pointLight position={[10, 10, 10]} intensity={1} color="#117DDE" />
+          <pointLight position={[10, 10, 10]} intensity={1} color="#4b3eff" />
           
           <PresentationControls 
             global 

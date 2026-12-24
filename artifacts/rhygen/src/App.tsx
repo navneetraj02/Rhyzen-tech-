@@ -77,7 +77,7 @@ function App() {
 
   if (isPortalHost) {
     return (
-      <div className="relative bg-[#070710] selection:bg-[#117DDE] selection:text-white">
+      <div className="relative bg-[#070710] selection:bg-[#4b3eff] selection:text-white">
         <CustomCursor />
         <MasterScene />
         <EmployeeBlogPortal />
@@ -88,7 +88,7 @@ function App() {
   const showNavbar = location !== "/portal";
 
   return (
-    <div className="relative bg-[#070710] selection:bg-[#117DDE] selection:text-white">
+    <div className="relative bg-[#070710] selection:bg-[#4b3eff] selection:text-white">
       {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
       <CustomCursor />
       

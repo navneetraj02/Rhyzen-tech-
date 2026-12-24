@@ -40,7 +40,7 @@ export function WelcomeSection() {
           <img
             src="/logo_square.png"
             alt="RHYGEN Logo"
-            className="w-20 h-20 sm:w-28 sm:h-28 md:w-36 md:h-36 object-contain drop-shadow-[0_0_32px_rgba(17,125,222,0.5)]"
+            className="w-20 h-20 sm:w-28 sm:h-28 md:w-36 md:h-36 object-contain drop-shadow-[0_0_32px_rgba(75,62,255,0.5)]"
           />
         </motion.div>
 
@@ -61,7 +61,7 @@ export function WelcomeSection() {
           transition={{ duration: 0.9, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className="text-[clamp(40px,11vw,116px)] font-black tracking-tighter leading-[0.9] select-none"
         >
-          <span className="text-[#117DDE] [text-shadow:0_0_32px_rgba(17,125,222,0.6)]">
+          <span className="text-[#4b3eff] [text-shadow:0_0_32px_rgba(75,62,255,0.6)]">
             R
           </span>
           <span className="text-white">HYGEN</span>
@@ -77,7 +77,7 @@ export function WelcomeSection() {
             opacity: { duration: 0.8, delay: 0.75 },
             y: { duration: 2.2, repeat: Infinity, ease: "easeInOut" },
           }}
-          className="mt-12 md:mt-16 inline-flex flex-col items-center gap-2 text-[10px] font-bold uppercase tracking-[4px] text-white/45 hover:text-[#117DDE] transition-colors pointer-events-auto cursor-pointer"
+          className="mt-12 md:mt-16 inline-flex flex-col items-center gap-2 text-[10px] font-bold uppercase tracking-[4px] text-white/45 hover:text-[#4b3eff] transition-colors pointer-events-auto cursor-pointer"
           aria-label="Scroll down"
         >
           <span>Scroll</span>

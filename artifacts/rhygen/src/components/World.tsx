@@ -22,25 +22,25 @@ function HybridDrivetrain() {
         {/* Main Chassis / Drivetrain Wireframe */}
         <mesh>
           <boxGeometry args={[4, 0.5, 2]} />
-          <meshStandardMaterial color="#117DDE" wireframe opacity={0.3} transparent />
+          <meshStandardMaterial color="#4b3eff" wireframe opacity={0.3} transparent />
         </mesh>
 
         {/* Engine / Generator Node */}
         <mesh position={[-1.5, 0.5, 0]}>
           <boxGeometry args={[1, 0.8, 0.8]} />
-          <MeshWobbleMaterial color="#117DDE" speed={1} factor={0.2} emissive="#117DDE" emissiveIntensity={0.5} />
+          <MeshWobbleMaterial color="#4b3eff" speed={1} factor={0.2} emissive="#4b3eff" emissiveIntensity={0.5} />
         </mesh>
 
         {/* Battery Buffer Node */}
         <mesh position={[0, 0.5, 0]}>
           <boxGeometry args={[0.8, 0.4, 1.2]} />
-          <meshStandardMaterial color="#117DDE" emissive="#117DDE" emissiveIntensity={1} />
+          <meshStandardMaterial color="#4b3eff" emissive="#4b3eff" emissiveIntensity={1} />
         </mesh>
 
         {/* Electric Drive Node */}
         <mesh position={[1.5, 0.5, 0]} rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[0.4, 0.4, 0.8, 32]} />
-          <MeshDistortMaterial color="#117DDE" speed={2} distort={0.2} emissive="#117DDE" emissiveIntensity={1} />
+          <MeshDistortMaterial color="#4b3eff" speed={2} distort={0.2} emissive="#4b3eff" emissiveIntensity={1} />
         </mesh>
 
         {/* Wheels */}
@@ -52,7 +52,7 @@ function HybridDrivetrain() {
         ))}
 
         {/* Energy Lines (Particles) */}
-        <Sparkles count={40} scale={4} size={3} speed={0.5} color="#117DDE" />
+        <Sparkles count={40} scale={4} size={3} speed={0.5} color="#4b3eff" />
       </Float>
     </group>
   );
@@ -76,7 +76,7 @@ function Scene1() {
           metalness={0.9}
         />
       </mesh>
-      <gridHelper args={[100, 50, "#117DDE", "#070710"]} position={[0, -3.99, 0]} />
+      <gridHelper args={[100, 50, "#4b3eff", "#070710"]} position={[0, -3.99, 0]} />
     </group>
   );
 }
@@ -88,8 +88,8 @@ export function World() {
         <Suspense fallback={null}>
           <PerspectiveCamera makeDefault position={[0, 1, 8]} fov={50} />
           <ambientLight intensity={0.5} />
-          <pointLight position={[10, 10, 10]} intensity={1.5} color="#117DDE" />
-          <pointLight position={[-10, -10, -10]} intensity={1.5} color="#117DDE" />
+          <pointLight position={[10, 10, 10]} intensity={1.5} color="#4b3eff" />
+          <pointLight position={[-10, -10, -10]} intensity={1.5} color="#4b3eff" />
           
           <Scene1 />
           

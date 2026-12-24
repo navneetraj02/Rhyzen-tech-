@@ -46,7 +46,7 @@ export function Footer() {
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 transition-transform duration-300 hover:scale-105"
               />
               <span className="inline-block leading-[0.82] translate-y-[0.04em] select-none">
-                <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
+                <span className="text-[#4b3eff] [text-shadow:0_0_12px_rgba(75,62,255,0.45)]">R</span>
                 <span className="text-white">HYGEN</span>
               </span>
             </div>
@@ -61,7 +61,7 @@ export function Footer() {
             <button
               type="button"
               onClick={() => setLocation("/portal")}
-              className="hover:text-[#117DDE] transition-colors cursor-pointer"
+              className="hover:text-[#4b3eff] transition-colors cursor-pointer"
             >
               Employee Portal
             </button>

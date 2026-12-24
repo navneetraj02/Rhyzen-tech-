@@ -20,6 +20,7 @@ export interface BlogPost {
   content: string;
   category: BlogCategory;
   authorName: string;
+  authorEmail?: string | null;
   authorRole: string;
   authorImage?: string | null;
   authorBadge?: string;
@@ -37,6 +38,7 @@ export interface CreateBlogPayload {
   content: string;
   category: BlogCategory;
   authorName: string;
+  authorEmail?: string | null;
   authorRole: string;
   authorImage?: string | null;
   authorBadge?: string;

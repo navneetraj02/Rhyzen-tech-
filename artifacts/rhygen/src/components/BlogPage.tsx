@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Footer } from "./Footer";
+import { isHtmlContent, sanitizeBlogHtml } from "../lib/richContent";
 import {
   connectBlogStream,
   fetchBlogPosts,
@@ -334,9 +335,9 @@ export function BlogPage() {
           <button
             type="button"
             onClick={() => setLocation("/portal")}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.04] hover:bg-[#117DDE]/15 border border-white/10 hover:border-[#117DDE]/50 text-[11px] sm:text-xs font-bold uppercase tracking-[2px] text-white/70 hover:text-white transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.04] hover:bg-[#4b3eff]/15 border border-white/10 hover:border-[#4b3eff]/50 text-[11px] sm:text-xs font-bold uppercase tracking-[2px] text-white/70 hover:text-white transition-all cursor-pointer"
           >
-            <PenLine className="w-3.5 h-3.5 text-[#117DDE]" />
+            <PenLine className="w-3.5 h-3.5 text-[#4b3eff]" />
             Employee Portal
           </button>
         </div>
@@ -344,7 +345,7 @@ export function BlogPage() {
         {/* Blog Hero */}
         <div className="mb-8 md:mb-12 max-w-3xl">
           <h1 className="text-[clamp(22px,4vw,44px)] font-black text-white tracking-tight leading-[1.1] mb-3 md:mb-4">
-            DISPATCHES FROM THE <span className="text-[#117DDE]">POWERTRAIN LAB</span>
+            DISPATCHES FROM THE <span className="text-[#4b3eff]">POWERTRAIN LAB</span>
           </h1>
           <p className="text-sm sm:text-base md:text-lg text-[#A0A8C0] font-light leading-relaxed">
             Engineering breakthroughs, field-testing logs, firmware notes, and fleet stories published live by the RHYGEN team.
@@ -368,7 +369,7 @@ export function BlogPage() {
                     <motion.span
                       layoutId="blogCategoryPill"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-full bg-[#117DDE]/25 border border-[#117DDE]/60 shadow-[0_0_16px_rgba(17,125,222,0.25)]"
+                      className="absolute inset-0 rounded-full bg-[#4b3eff]/25 border border-[#4b3eff]/60 shadow-[0_0_16px_rgba(75,62,255,0.25)]"
                     />
                   )}
                   <span className="relative z-10">{cat}</span>
@@ -384,7 +385,7 @@ export function BlogPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search posts or authors..."
-              className="w-full bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[#117DDE] transition-colors"
+              className="w-full bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 sm:py-2.5 text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[#4b3eff] transition-colors"
             />
           </div>
         </div>
@@ -427,9 +428,9 @@ export function BlogPage() {
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 whileHover={{ y: -3 }}
                 onClick={() => openPost(featuredPost)}
-                className="glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 md:p-9 border border-white/10 hover:border-[#117DDE]/50 transition-all duration-300 cursor-pointer group relative overflow-hidden"
+                className="glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 md:p-9 border border-white/10 hover:border-[#4b3eff]/50 transition-all duration-300 cursor-pointer group relative overflow-hidden"
               >
-                <div className="absolute -top-24 -right-24 w-72 h-72 bg-[#117DDE]/10 rounded-full blur-[90px] pointer-events-none group-hover:bg-[#117DDE]/20 transition-colors duration-500" />
+                <div className="absolute -top-24 -right-24 w-72 h-72 bg-[#4b3eff]/10 rounded-full blur-[90px] pointer-events-none group-hover:bg-[#4b3eff]/20 transition-colors duration-500" />
 
                 <div
                   className={`relative z-10 grid grid-cols-1 gap-6 items-center ${
@@ -439,7 +440,7 @@ export function BlogPage() {
                   <div className={`${featuredCover ? "md:col-span-8" : ""} flex flex-col gap-4 sm:gap-5`}>
                     <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/30">
+                        <span className="px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#4b3eff] border border-[#4b3eff]/30">
                           Featured · {featuredPost.category}
                         </span>
                         <span className="px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-mono text-cyan bg-cyan/10 border border-cyan/20">
@@ -478,7 +479,7 @@ export function BlogPage() {
                             className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-white/20 shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#117DDE]/20 border border-[#117DDE]/40 flex items-center justify-center text-xs sm:text-sm font-black text-white shrink-0">
+                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#4b3eff]/20 border border-[#4b3eff]/40 flex items-center justify-center text-xs sm:text-sm font-black text-white shrink-0">
                             {featuredPost.authorName.charAt(0)}
                           </div>
                         )}
@@ -507,12 +508,12 @@ export function BlogPage() {
                           aria-label={`Share ${featuredPost.title}`}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                             copiedPostId === featuredPost.id
-                              ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
-                              : "bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-[#117DDE]/50"
+                              ? "bg-[#4b3eff]/20 border-[#4b3eff] text-white"
+                              : "bg-white/5 border-white/10 text-white/60 hover:text-white hover:border-[#4b3eff]/50"
                           }`}
                         >
                           {copiedPostId === featuredPost.id ? (
-                            <Check className="w-3.5 h-3.5 text-[#117DDE]" />
+                            <Check className="w-3.5 h-3.5 text-[#4b3eff]" />
                           ) : (
                             <Share2 className="w-3.5 h-3.5" />
                           )}
@@ -525,13 +526,13 @@ export function BlogPage() {
                           onClick={(e) => handleToggleLike(featuredPost.id, e)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                             likedIds[featuredPost.id]
-                              ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                              ? "bg-[#4b3eff]/20 border-[#4b3eff] text-white"
                               : "bg-white/5 border-white/10 text-white/60 hover:text-white"
                           }`}
                         >
                           <Heart
                             className={`w-3.5 h-3.5 ${
-                              likedIds[featuredPost.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                              likedIds[featuredPost.id] ? "fill-[#4b3eff] text-[#4b3eff]" : ""
                             }`}
                           />
                           {featuredPost.likes}
@@ -578,7 +579,7 @@ export function BlogPage() {
                         }}
                         whileHover={{ y: -4 }}
                         onClick={() => openPost(post)}
-                        className="glass-ui rounded-2xl sm:rounded-[24px] p-5 sm:p-6 border border-white/10 hover:border-[#117DDE]/50 transition-all duration-300 cursor-pointer flex flex-col justify-between group relative overflow-hidden"
+                        className="glass-ui rounded-2xl sm:rounded-[24px] p-5 sm:p-6 border border-white/10 hover:border-[#4b3eff]/50 transition-all duration-300 cursor-pointer flex flex-col justify-between group relative overflow-hidden"
                       >
                         <div>
                           {coverImage && (
@@ -592,7 +593,7 @@ export function BlogPage() {
                           )}
 
                           <div className="flex items-center justify-between gap-2 mb-3">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/25 truncate max-w-[65%]">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#4b3eff] border border-[#4b3eff]/25 truncate max-w-[65%]">
                               {post.category}
                             </span>
                             <span className="text-[11px] font-mono text-white/45 flex items-center gap-1 shrink-0">
@@ -619,7 +620,7 @@ export function BlogPage() {
                                 className="w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
                               />
                             ) : (
-                              <div className="w-8 h-8 rounded-full bg-[#117DDE]/20 border border-[#117DDE]/40 flex items-center justify-center text-xs font-black text-white shrink-0">
+                              <div className="w-8 h-8 rounded-full bg-[#4b3eff]/20 border border-[#4b3eff]/40 flex items-center justify-center text-xs font-black text-white shrink-0">
                                 {post.authorName.charAt(0)}
                               </div>
                             )}
@@ -641,8 +642,8 @@ export function BlogPage() {
                               aria-label={`Share ${post.title}`}
                               className={`inline-flex items-center justify-center p-1.5 rounded-full border transition-all cursor-pointer shrink-0 ${
                                 copiedPostId === post.id
-                                  ? "bg-[#117DDE]/20 border-[#117DDE] text-[#117DDE]"
-                                  : "bg-white/5 border-white/10 text-white/55 hover:text-white hover:border-[#117DDE]/50"
+                                  ? "bg-[#4b3eff]/20 border-[#4b3eff] text-[#4b3eff]"
+                                  : "bg-white/5 border-white/10 text-white/55 hover:text-white hover:border-[#4b3eff]/50"
                               }`}
                             >
                               {copiedPostId === post.id ? (
@@ -656,13 +657,13 @@ export function BlogPage() {
                               onClick={(e) => handleToggleLike(post.id, e)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer shrink-0 ${
                                 likedIds[post.id]
-                                  ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                                  ? "bg-[#4b3eff]/20 border-[#4b3eff] text-white"
                                   : "bg-white/5 border-white/10 text-white/55 hover:text-white"
                               }`}
                             >
                               <Heart
                                 className={`w-3 h-3 ${
-                                  likedIds[post.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                                  likedIds[post.id] ? "fill-[#4b3eff] text-[#4b3eff]" : ""
                                 }`}
                               />
                               {post.likes}
@@ -709,7 +710,7 @@ export function BlogPage() {
               </button>
 
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4 pr-10">
-                <span className="px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/30">
+                <span className="px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#4b3eff] border border-[#4b3eff]/30">
                   {activePost.category}
                 </span>
                 <span className="px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono text-cyan bg-cyan/10 border border-cyan/20">
@@ -733,7 +734,7 @@ export function BlogPage() {
                       className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-white/20"
                     />
                   ) : (
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#117DDE]/20 border border-[#117DDE]/40 flex items-center justify-center text-sm font-black text-white">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#4b3eff]/20 border border-[#4b3eff]/40 flex items-center justify-center text-sm font-black text-white">
                       {activePost.authorName.charAt(0)}
                     </div>
                   )}
@@ -760,13 +761,13 @@ export function BlogPage() {
                     onClick={() => handleSharePost(activePost)}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                       copiedPostId === activePost.id
-                        ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
-                        : "bg-white/5 border-white/10 text-white/70 hover:text-white hover:border-[#117DDE]/50"
+                        ? "bg-[#4b3eff]/20 border-[#4b3eff] text-white"
+                        : "bg-white/5 border-white/10 text-white/70 hover:text-white hover:border-[#4b3eff]/50"
                     }`}
                   >
                     {copiedPostId === activePost.id ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-[#117DDE]" />
+                        <Check className="w-3.5 h-3.5 text-[#4b3eff]" />
                         Copied Link
                       </>
                     ) : (
@@ -781,13 +782,13 @@ export function BlogPage() {
                     onClick={() => handleToggleLike(activePost.id)}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                       likedIds[activePost.id]
-                        ? "bg-[#117DDE]/20 border-[#117DDE] text-white"
+                        ? "bg-[#4b3eff]/20 border-[#4b3eff] text-white"
                         : "bg-white/5 border-white/10 text-white/70 hover:text-white"
                     }`}
                   >
                     <Heart
                       className={`w-3.5 h-3.5 ${
-                        likedIds[activePost.id] ? "fill-[#117DDE] text-[#117DDE]" : ""
+                        likedIds[activePost.id] ? "fill-[#4b3eff] text-[#4b3eff]" : ""
                       }`}
                     />
                     {activePost.likes} Likes
@@ -806,7 +807,7 @@ export function BlogPage() {
                         href={resolveMediaUrl(img.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-center rounded-xl overflow-hidden border border-white/10 hover:border-[#117DDE]/60 bg-black/40 p-1.5 transition-colors"
+                        className="flex items-center justify-center rounded-xl overflow-hidden border border-white/10 hover:border-[#4b3eff]/60 bg-black/40 p-1.5 transition-colors"
                       >
                         <img
                           src={resolveMediaUrl(img.url)}
@@ -819,11 +820,18 @@ export function BlogPage() {
               )}
 
               <div className="space-y-4 text-[#CBD2E6] text-[15px] sm:text-base leading-[1.75] font-light">
-                {activePost.content.split(/\n\s*\n/).map((para, idx) => (
-                  <p key={idx} className="whitespace-pre-line">
-                    {para}
-                  </p>
-                ))}
+                {isHtmlContent(activePost.content) ? (
+                  <div
+                    className="rich-blog-content"
+                    dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(activePost.content) }}
+                  />
+                ) : (
+                  activePost.content.split(/\n\s*\n/).map((para, idx) => (
+                    <p key={idx} className="whitespace-pre-line">
+                      {para}
+                    </p>
+                  ))
+                )}
               </div>
 
               {/* Attached Videos Gallery */}
@@ -850,7 +858,7 @@ export function BlogPage() {
                             download={vid.name}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#117DDE] hover:underline shrink-0"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4b3eff] hover:underline shrink-0"
                           >
                             <Download className="w-3.5 h-3.5" />
                             Download
@@ -903,10 +911,10 @@ export function BlogPage() {
                           download={file.name}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#117DDE]/50 transition-all group"
+                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#4b3eff]/50 transition-all group"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-[#117DDE]/15 border border-[#117DDE]/30 flex items-center justify-center text-[#117DDE] shrink-0">
+                            <div className="w-8 h-8 rounded-lg bg-[#4b3eff]/15 border border-[#4b3eff]/30 flex items-center justify-center text-[#4b3eff] shrink-0">
                               <FileText className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
@@ -936,7 +944,7 @@ export function BlogPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[250] max-w-[calc(100vw-2rem)] px-4 sm:px-5 py-3 rounded-2xl bg-[#0F1020] border border-[#117DDE]/50 text-xs sm:text-sm text-white font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[250] max-w-[calc(100vw-2rem)] px-4 sm:px-5 py-3 rounded-2xl bg-[#0F1020] border border-[#4b3eff]/50 text-xs sm:text-sm text-white font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
           >
             {toastMessage}
           </motion.div>

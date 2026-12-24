@@ -12,6 +12,7 @@ import {
 import {
   createBlogPost,
   deleteBlogPost,
+  getBlogPostAuthor,
   listBlogPosts,
   subscribeToBlogEvents,
   toggleLikeBlogPost,
@@ -317,7 +318,15 @@ router.post("/blogs", requireEmployeeAuth, async (req, res, next) => {
       return;
     }
 
-    const post = await createBlogPost(parsed.data);
+    const employee = (req as typeof req & { employee?: { name: string; email: string; role: string; badge: string; image?: string | null } }).employee;
+    const post = await createBlogPost({
+      ...parsed.data,
+      authorName: employee?.name || parsed.data.authorName,
+      authorEmail: employee?.email || null,
+      authorRole: employee?.role || parsed.data.authorRole,
+      authorBadge: employee?.badge || parsed.data.authorBadge,
+      authorImage: employee?.image ?? parsed.data.authorImage,
+    });
     res.status(201).json({ post });
   } catch (err) {
     next(err);
@@ -341,10 +350,32 @@ router.post("/blogs/:id/like", async (req, res, next) => {
   }
 });
 
-// Delete a blog post (requires employee auth)
+// Delete a blog post (requires employee auth & author match)
 router.delete("/blogs/:id", requireEmployeeAuth, async (req, res, next) => {
   try {
     const postId = String(req.params.id);
+    const employee = (req as typeof req & { employee?: { name: string; email: string } }).employee;
+    const owner = await getBlogPostAuthor(postId);
+    if (!owner) {
+      res.status(404).json({ error: "Blog post not found" });
+      return;
+    }
+    const matchesEmail =
+      Boolean(owner.authorEmail) &&
+      Boolean(employee?.email) &&
+      owner.authorEmail!.trim().toLowerCase() === employee!.email.trim().toLowerCase();
+    const matchesLegacyName =
+      !owner.authorEmail &&
+      Boolean(employee?.name) &&
+      owner.authorName.trim().toLowerCase() === employee!.name.trim().toLowerCase();
+
+    if (!matchesEmail && !matchesLegacyName) {
+      res.status(403).json({
+        error: `Only the author (${owner.authorName}) can delete this blog post.`,
+      });
+      return;
+    }
+
     const ok = await deleteBlogPost(postId);
     if (!ok) {
       res.status(404).json({ error: "Blog post not found" });

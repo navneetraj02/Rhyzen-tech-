@@ -39,7 +39,7 @@ const PARTS: Record<PartId, PartInfo> = {
     id: "battery",
     name: "Modular Battery Pack",
     tag: "ENERGY STORAGE",
-    color: "#117DDE",
+    color: "#4b3eff",
     icon: <BatteryCharging className="w-5 h-5" />,
     intro:
       "A right-sized, swappable battery designed specifically for Indian fleet operations. Big enough to do real work — small enough not to kill payload or cost.",
@@ -59,7 +59,7 @@ const PARTS: Record<PartId, PartInfo> = {
     id: "motor",
     name: "Permanent-Magnet Electric Motor",
     tag: "TORQUE ASSIST",
-    color: "#117DDE",
+    color: "#4b3eff",
     icon: <Zap className="w-5 h-5" />,
     intro:
       "Instant torque exactly when the truck needs it most — pulling away from a traffic light, climbing a ghat, or overtaking on a state highway. The motor is what turns a diesel truck into a hybrid one.",

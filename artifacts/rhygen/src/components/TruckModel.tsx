@@ -123,7 +123,7 @@ function useMaterials() {
       envMapIntensity: 1.3,
     });
     const accentPaint = new THREE.MeshPhysicalMaterial({
-      color: "#117DDE",
+      color: "#4b3eff",
       map: wearMap ?? undefined,
       metalness: 0.5,
       roughness: 0.35,
@@ -196,15 +196,15 @@ function useMaterials() {
       roughness: 0.4,
     });
     const cyanGlow = new THREE.MeshStandardMaterial({
-      color: "#117DDE",
-      emissive: "#117DDE",
+      color: "#4b3eff",
+      emissive: "#4b3eff",
       emissiveIntensity: 0.6,
       metalness: 0.6,
       roughness: 0.25,
     });
     const violetGlow = new THREE.MeshStandardMaterial({
-      color: "#117DDE",
-      emissive: "#117DDE",
+      color: "#4b3eff",
+      emissive: "#4b3eff",
       emissiveIntensity: 0.5,
       metalness: 0.6,
       roughness: 0.3,
@@ -225,7 +225,7 @@ function useMaterials() {
     });
     const led = new THREE.MeshStandardMaterial({
       color: "#ffffff",
-      emissive: "#117DDE",
+      emissive: "#4b3eff",
       emissiveIntensity: 2.0,
     });
     return {
@@ -651,14 +651,14 @@ function HeavyTruck({
           />
           <Hotspot
             position={[0, -0.05, -1.0]}
-            color="#117DDE"
+            color="#4b3eff"
             label="Battery Pack"
             partId="battery"
             onClick={onPartClick}
           />
           <Hotspot
             position={[0, -0.4, -2.0]}
-            color="#117DDE"
+            color="#4b3eff"
             label="Electric Motor"
             partId="motor"
             onClick={onPartClick}
@@ -970,7 +970,7 @@ export function TruckModel({
           visible={exploded}
           position={[0, -1.1, -0.6]}
           label="Lithium-Ion Battery Pack"
-          labelColor="#117DDE"
+          labelColor="#4b3eff"
         >
           <BatteryPack mats={mats} />
         </PartGroup>
@@ -978,7 +978,7 @@ export function TruckModel({
           visible={exploded}
           position={[0, -0.4, -1.9]}
           label="Permanent-Magnet Electric Motor"
-          labelColor="#117DDE"
+          labelColor="#4b3eff"
         >
           <ElectricMotor mats={mats} />
         </PartGroup>

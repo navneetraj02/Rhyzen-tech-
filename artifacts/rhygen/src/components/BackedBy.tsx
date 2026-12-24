@@ -42,7 +42,7 @@ export function BackedBy() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1, duration: 0.8, ease: "easeOut" }}
-              whileHover={{ y: -8, borderColor: "rgba(17, 125, 222, 0.4)", boxShadow: "0 10px 25px rgba(17, 125, 222, 0.1)" }}
+              whileHover={{ y: -8, borderColor: "rgba(75, 62, 255, 0.4)", boxShadow: "0 10px 25px rgba(75, 62, 255, 0.1)" }}
               className="glass-ui p-8 rounded-2xl border border-white/10 flex flex-col items-center justify-between transition-all duration-300 text-center"
             >
               {/* Logo container */}

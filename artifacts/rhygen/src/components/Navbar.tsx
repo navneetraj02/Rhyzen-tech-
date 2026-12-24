@@ -71,7 +71,7 @@ export function Navbar() {
             className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 object-contain shrink-0 transition-transform duration-300 group-hover:scale-105"
           />
           <span className="inline-block text-[clamp(22px,2.8vw,30px)] font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
-            <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
+            <span className="text-[#4b3eff] [text-shadow:0_0_12px_rgba(75,62,255,0.45)]">R</span>
             <span className="text-white">HYGEN</span>
           </span>
         </div>

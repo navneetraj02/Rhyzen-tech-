@@ -4,16 +4,16 @@ import { Cpu, Cloud, Factory, ShieldAlert } from "lucide-react";
 export function BusinessModel() {
   const cards = [
     {
-      icon: <Cpu className="w-8 h-8 text-[#117DDE]" />,
+      icon: <Cpu className="w-8 h-8 text-[#4b3eff]" />,
       pill: "Primary Revenue",
-      pillClass: "text-[#117DDE] bg-[#117DDE]/10 border-[#117DDE]/20",
+      pillClass: "text-[#4b3eff] bg-[#4b3eff]/10 border-[#4b3eff]/20",
       title: "Upfront Hardware",
       desc: "Direct sale of the physical hybrid powertrain system (motor, battery, ICE, HCU) to fleet operators for retrofitting existing trucks."
     },
     {
-      icon: <Cloud className="w-8 h-8 text-[#117DDE]" />,
+      icon: <Cloud className="w-8 h-8 text-[#4b3eff]" />,
       pill: "Recurring Revenue",
-      pillClass: "text-[#117DDE] bg-[#117DDE]/10 border-[#117DDE]/20",
+      pillClass: "text-[#4b3eff] bg-[#4b3eff]/10 border-[#4b3eff]/20",
       title: "AI SaaS Subscription",
       desc: "Monthly fee per truck for cloud telemetry, predictive maintenance, and continuous OTA efficiency updates from fleet-wide learning."
     },
@@ -87,7 +87,7 @@ export function BusinessModel() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.15 }}
-                  className="bg-[#0F1020] border border-[#117DDE]/30 rounded-full py-4 flex items-center justify-center text-white font-semibold text-[15px] md:text-[16px] shadow-[0_4px_15px_rgba(0,0,0,0.5)]"
+                  className="bg-[#0F1020] border border-[#4b3eff]/30 rounded-full py-4 flex items-center justify-center text-white font-semibold text-[15px] md:text-[16px] shadow-[0_4px_15px_rgba(0,0,0,0.5)]"
                   style={{ width: `${100 - i * 15}%` }} // Widens at top, narrows at bottom... actually the spec says "widening pills connected by downward arrows" so let's reverse that
                 >
                   {step}
@@ -98,7 +98,7 @@ export function BusinessModel() {
                     whileInView={{ height: 24, opacity: 1 }}
                     viewport={{ once: true }}
                     transition={{ delay: i * 0.15 + 0.1 }}
-                    className="w-[2px] bg-gradient-to-b from-[#117DDE] to-transparent my-1"
+                    className="w-[2px] bg-gradient-to-b from-[#4b3eff] to-transparent my-1"
                   />
                 )}
               </div>
@@ -111,9 +111,9 @@ export function BusinessModel() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="max-w-[800px] mx-auto bg-[#0F1020] border border-white/5 border-l-4 border-l-[#117DDE] rounded-r-xl p-6 md:p-8 flex gap-6 items-start"
+          className="max-w-[800px] mx-auto bg-[#0F1020] border border-white/5 border-l-4 border-l-[#4b3eff] rounded-r-xl p-6 md:p-8 flex gap-6 items-start"
         >
-          <ShieldAlert className="w-8 h-8 text-[#117DDE] shrink-0 mt-1" />
+          <ShieldAlert className="w-8 h-8 text-[#4b3eff] shrink-0 mt-1" />
           <div>
             <h4 className="text-[18px] font-bold text-white mb-2">Defence Sector Advantage</h4>
             <p className="text-[15px] text-[#A0A8C0] leading-relaxed">

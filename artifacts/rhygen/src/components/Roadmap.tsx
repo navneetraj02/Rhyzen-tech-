@@ -9,7 +9,7 @@ const milestones = [
     title: "Prototype 1.0 Complete",
     text: "Tata Ace built, road tested, dyno tested, and baseline data captured. The prototype successfully validated our primary power-split efficiency loop under varying regional drive cycles.",
     status: "ACHIEVED",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "Efficiency gain", value: "+50%" },
       { label: "Emission reduction", value: "~50%" }
@@ -22,7 +22,7 @@ const milestones = [
     title: "Architecture 2.0 Progress",
     text: "Dual power-split refinement, control system development, and shift to Pune's automotive hub. Refining control algorithm mapping in Simulink.",
     status: "IN PROGRESS",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "AI Control Loop", value: "Active" },
       { label: "HCU Response Time", value: "92%" }
@@ -35,7 +35,7 @@ const milestones = [
     title: "Automotive Prototype 2.0",
     text: "Improved HCU, structural packaging, vehicle integration, and validation preparation. Engineering enclosures for commercial-grade validation.",
     status: "Q3 2026",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "Battery size", value: "80% Smaller" },
       { label: "Case rating", value: "IP67 Hardened" }
@@ -48,7 +48,7 @@ const milestones = [
     title: "Fleet Pilot Deployments",
     text: "Deploying prototype trucks to regional freight routes in Maharashtra. Partnering with major logistics operators for real-world pilot deployments.",
     status: "Q4 2026",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "Test distance", value: "100k+ km" },
       { label: "Partner Fleets", value: "5 Operators" }
@@ -61,7 +61,7 @@ const milestones = [
     title: "OEM Engagement",
     text: "Initiating co-development technical integration reviews for factory-fit designs. Presenting cost-benefit telemetry models to major CV manufacturers.",
     status: "2027 STRATEGY",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "Integration", value: "B2B Factory" },
       { label: "Connects", value: "Tier-1 Suppliers" }
@@ -74,7 +74,7 @@ const milestones = [
     title: "Certification & Validation",
     text: "Undergoing formal certification and homologation safety testing. Completing structural safety and electromagnetic checks.",
     status: "Q1 2027",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "Certification", value: "ARAI Approvals" },
       { label: "Standards", value: "AIS-028" }
@@ -87,7 +87,7 @@ const milestones = [
     title: "Manufacturing Scale-Up",
     text: "Setting up local assembly footprint and localized supply chains. Securing seed round facility setup and supplier sourcing scaling.",
     status: "VISION 2027",
-    color: "#117DDE",
+    color: "#4b3eff",
     highlights: [
       { label: "Assembly Capacity", value: "5k / Year" },
       { label: "Sourcing", value: "Localized" }
@@ -260,9 +260,9 @@ export function Roadmap() {
               />
               <defs>
                 <linearGradient id="roadmap-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#117DDE" />
-                  <stop offset="50%" stopColor="#117DDE" />
-                  <stop offset="100%" stopColor="#117DDE" />
+                  <stop offset="0%" stopColor="#4b3eff" />
+                  <stop offset="50%" stopColor="#4b3eff" />
+                  <stop offset="100%" stopColor="#4b3eff" />
                 </linearGradient>
               </defs>
             </svg>
@@ -270,7 +270,7 @@ export function Roadmap() {
             {/* Starting Rhygen Logo Emblem (at X = 100, Y = 340) */}
             <div 
               style={{ left: `${startX}px`, top: `${centerY}px` }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-[#0c0d1b] border-2 border-white/20 rounded-full flex items-center justify-center z-30 shadow-[0_0_20px_rgba(17,125,222,0.25)]"
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-[#0c0d1b] border-2 border-white/20 rounded-full flex items-center justify-center z-30 shadow-[0_0_20px_rgba(75,62,255,0.25)]"
             >
               <img 
                 src="/logo_square.png" 
@@ -300,8 +300,8 @@ export function Roadmap() {
                       top: nodeY,
                       x: "-50%",
                       y: "-50%",
-                      borderColor: isActive ? milestone.color : isCompleted ? "#117DDE" : "rgba(255,255,255,0.15)",
-                      backgroundColor: isCompleted ? "#117DDE" : "#070710",
+                      borderColor: isActive ? milestone.color : isCompleted ? "#4b3eff" : "rgba(255,255,255,0.15)",
+                      backgroundColor: isCompleted ? "#4b3eff" : "#070710",
                       boxShadow: isActive ? `0 0 15px ${milestone.color}` : "none"
                     }}
                     className="absolute w-6 h-6 rounded-full border-2 z-20 flex items-center justify-center transition-all duration-300"
@@ -406,7 +406,7 @@ export function Roadmap() {
                   {/* Circle Indicator */}
                   <div className="w-10 h-10 shrink-0 flex items-center justify-center">
                     {isCompleted ? (
-                      <div className="w-7 h-7 rounded-full bg-[#117DDE] flex items-center justify-center text-white font-black text-xs shadow-[0_0_8px_rgba(17,125,222,0.35)]">
+                      <div className="w-7 h-7 rounded-full bg-[#4b3eff] flex items-center justify-center text-white font-black text-xs shadow-[0_0_8px_rgba(75,62,255,0.35)]">
                         ✓
                       </div>
                     ) : isActive ? (

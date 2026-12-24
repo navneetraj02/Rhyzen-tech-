@@ -27,6 +27,8 @@ import {
   X,
 } from "lucide-react";
 import { teamMembers } from "../data/team";
+import { RichBlogEditor } from "./RichBlogEditor";
+import { isHtmlContent, sanitizeBlogHtml, stripHtmlToText } from "../lib/richContent";
 import {
   authenticateEmployee,
   connectBlogStream,
@@ -56,9 +58,21 @@ const DEFAULT_CATEGORIES = [
 ];
 
 function estimateReadTime(text: string): string {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const plain = stripHtmlToText(text);
+  const words = plain.split(/\s+/).filter(Boolean).length;
   const mins = Math.max(1, Math.ceil(words / 180));
   return `${mins} min read`;
+}
+
+function canDeletePost(
+  post: BlogPost,
+  employee: AuthenticatedEmployee | null,
+): boolean {
+  if (!employee) return false;
+  if (post.authorEmail) {
+    return post.authorEmail.trim().toLowerCase() === employee.email.trim().toLowerCase();
+  }
+  return post.authorName.trim().toLowerCase() === employee.name.trim().toLowerCase();
 }
 
 function makeDefaultEmail(name: string): string {
@@ -454,8 +468,8 @@ export function EmployeeBlogPortal() {
       setFormError("Please enter a blog title (at least 3 characters).");
       return;
     }
-    if (content.trim().length < 20) {
-      setFormError("Please write at least 20 characters for the article body.");
+    if (stripHtmlToText(content).length < 10) {
+      setFormError("Please write at least 10 characters for the article body.");
       return;
     }
 
@@ -540,7 +554,7 @@ export function EmployeeBlogPortal() {
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
               />
               <span className="inline-block text-xl sm:text-2xl font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
-                <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
+                <span className="text-[#4b3eff] [text-shadow:0_0_12px_rgba(75,62,255,0.45)]">R</span>
                 <span className="text-white">HYGEN</span>
               </span>
             </div>
@@ -567,8 +581,8 @@ export function EmployeeBlogPortal() {
                 className="lg:col-span-7"
               >
                 <div className="flex items-center gap-3 mb-6">
-                  <span className="w-8 h-[1px] bg-[#117DDE]" />
-                  <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#117DDE]">
+                  <span className="w-8 h-[1px] bg-[#4b3eff]" />
+                  <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#4b3eff]">
                     Team Publishing Desk
                   </span>
                 </div>
@@ -594,7 +608,7 @@ export function EmployeeBlogPortal() {
                       setAuthInfo(null);
                       setScreen("auth");
                     }}
-                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(17,125,222,0.38)] transition-all cursor-pointer"
+                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(75,62,255,0.38)] transition-all cursor-pointer"
                   >
                     Employee Sign In
                     <ArrowRight className="w-4 h-4" />
@@ -639,7 +653,7 @@ export function EmployeeBlogPortal() {
                     <span className="text-[11px] font-bold uppercase tracking-[2.5px] text-white/50">
                       Recent Team Dispatches
                     </span>
-                    <span className="text-[11px] font-mono text-[#117DDE]">
+                    <span className="text-[11px] font-mono text-[#4b3eff]">
                       {posts.length} Published
                     </span>
                   </div>
@@ -656,7 +670,7 @@ export function EmployeeBlogPortal() {
                           className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.07]"
                         >
                           <div className="flex items-center justify-between gap-2 mb-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#117DDE]">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#4b3eff]">
                               {post.category}
                             </span>
                             <span className="text-[10px] font-mono text-white/40">
@@ -719,14 +733,14 @@ export function EmployeeBlogPortal() {
                 className="w-6 h-6 object-contain"
               />
               <span className="inline-block text-sm font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
-                <span className="text-[#117DDE] [text-shadow:0_0_10px_rgba(17,125,222,0.45)]">R</span>
+                <span className="text-[#4b3eff] [text-shadow:0_0_10px_rgba(75,62,255,0.45)]">R</span>
                 <span className="text-white">HYGEN</span>
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-xl bg-[#117DDE]/15 border border-[#117DDE]/40 flex items-center justify-center text-[#117DDE] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#4b3eff]/15 border border-[#4b3eff]/40 flex items-center justify-center text-[#4b3eff] shrink-0">
               {authTab === "signin" ? (
                 <KeyRound className="w-5 h-5" />
               ) : (
@@ -734,7 +748,7 @@ export function EmployeeBlogPortal() {
               )}
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[3px] text-[#117DDE]">
+              <p className="text-[11px] font-bold uppercase tracking-[3px] text-[#4b3eff]">
                 Employee Authenticator
               </p>
               <h2 className="text-xl sm:text-2xl font-extrabold text-white">
@@ -753,7 +767,7 @@ export function EmployeeBlogPortal() {
               }}
               className={`py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 authTab === "signin"
-                  ? "bg-[#117DDE] text-white shadow-[0_0_16px_rgba(17,125,222,0.4)]"
+                  ? "bg-[#4b3eff] text-white shadow-[0_0_16px_rgba(75,62,255,0.4)]"
                   : "text-white/55 hover:text-white"
               }`}
             >
@@ -767,7 +781,7 @@ export function EmployeeBlogPortal() {
               }}
               className={`py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 authTab === "signup"
-                  ? "bg-[#117DDE] text-white shadow-[0_0_16px_rgba(17,125,222,0.4)]"
+                  ? "bg-[#4b3eff] text-white shadow-[0_0_16px_rgba(75,62,255,0.4)]"
                   : "text-white/55 hover:text-white"
               }`}
             >
@@ -790,7 +804,7 @@ export function EmployeeBlogPortal() {
                 <select
                   value={authSelectedEmail}
                   onChange={(e) => handleEmployeeSelectChange(e.target.value)}
-                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#117DDE]"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#4b3eff]"
                 >
                   {employees.map((emp) => (
                     <option key={emp.email} value={emp.email} className="bg-[#0B0C18]">
@@ -813,7 +827,7 @@ export function EmployeeBlogPortal() {
                     value={customLoginEmail}
                     onChange={(e) => setCustomLoginEmail(e.target.value)}
                     placeholder="you@rhygentech.com"
-                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                     required
                   />
                 </div>
@@ -840,7 +854,7 @@ export function EmployeeBlogPortal() {
                   value={authPasscode}
                   onChange={(e) => setAuthPasscode(e.target.value)}
                   placeholder="Enter your password or passcode"
-                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                   required
                 />
                 <p className="text-[11px] text-white/40 font-mono">
@@ -855,7 +869,7 @@ export function EmployeeBlogPortal() {
                 whileTap={{ scale: 0.98 }}
                 type="submit"
                 disabled={authSubmitting}
-                className="w-full mt-2 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] disabled:opacity-60 text-xs font-black uppercase tracking-[2.5px] text-white shadow-[0_0_24px_rgba(17,125,222,0.45)] transition-all cursor-pointer"
+                className="w-full mt-2 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] disabled:opacity-60 text-xs font-black uppercase tracking-[2.5px] text-white shadow-[0_0_24px_rgba(75,62,255,0.45)] transition-all cursor-pointer"
               >
                 {authSubmitting ? "Signing In..." : "Sign In"}
               </motion.button>
@@ -872,7 +886,7 @@ export function EmployeeBlogPortal() {
                     value={signupName}
                     onChange={(e) => setSignupName(e.target.value)}
                     placeholder="e.g. Rohan Deshmukh"
-                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                     required
                   />
                 </div>
@@ -885,7 +899,7 @@ export function EmployeeBlogPortal() {
                     value={signupBadge}
                     onChange={(e) => setSignupBadge(e.target.value)}
                     placeholder="e.g. IIT BOMBAY or RHYGEN"
-                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                   />
                 </div>
               </div>
@@ -899,7 +913,7 @@ export function EmployeeBlogPortal() {
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
                   placeholder="yourname@rhygentech.com"
-                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                   required
                 />
               </div>
@@ -913,7 +927,7 @@ export function EmployeeBlogPortal() {
                   value={signupRole}
                   onChange={(e) => setSignupRole(e.target.value)}
                   placeholder="e.g. Power Electronics Engineer"
-                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                   required
                 />
               </div>
@@ -927,7 +941,7 @@ export function EmployeeBlogPortal() {
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
                   placeholder="Create a password"
-                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                  className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                   minLength={6}
                   required
                 />
@@ -940,7 +954,7 @@ export function EmployeeBlogPortal() {
                 whileTap={{ scale: 0.98 }}
                 type="submit"
                 disabled={authSubmitting}
-                className="w-full mt-2 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] disabled:opacity-60 text-xs font-black uppercase tracking-[2.5px] text-white shadow-[0_0_24px_rgba(17,125,222,0.45)] transition-all cursor-pointer"
+                className="w-full mt-2 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] disabled:opacity-60 text-xs font-black uppercase tracking-[2.5px] text-white shadow-[0_0_24px_rgba(75,62,255,0.45)] transition-all cursor-pointer"
               >
                 {authSubmitting ? "Creating Account..." : "Create Account & Enter"}
               </motion.button>
@@ -973,7 +987,7 @@ export function EmployeeBlogPortal() {
               className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
             />
             <span className="inline-block text-xl sm:text-2xl font-black tracking-tighter leading-[0.82] translate-y-[0.04em] select-none">
-              <span className="text-[#117DDE] [text-shadow:0_0_12px_rgba(17,125,222,0.45)]">R</span>
+              <span className="text-[#4b3eff] [text-shadow:0_0_12px_rgba(75,62,255,0.45)]">R</span>
               <span className="text-white">HYGEN</span>
             </span>
           </div>
@@ -988,7 +1002,7 @@ export function EmployeeBlogPortal() {
                     className="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#117DDE]/30 flex items-center justify-center text-[10px] font-black">
+                  <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#4b3eff]/30 flex items-center justify-center text-[10px] font-black">
                     {currentEmployee.name.charAt(0)}
                   </div>
                 )}
@@ -1002,7 +1016,7 @@ export function EmployeeBlogPortal() {
               onClick={handleSwitchEmployee}
               className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-[11px] sm:text-xs font-semibold text-white/80 hover:text-white transition-colors cursor-pointer"
             >
-              <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#117DDE]" />
+              <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#4b3eff]" />
               Switch Employee
             </button>
 
@@ -1036,7 +1050,7 @@ export function EmployeeBlogPortal() {
           <section className="lg:col-span-7 !min-h-0 !p-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-5 sm:p-7 md:p-9 border border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
               <div>
-                <div className="inline-flex items-center gap-2 text-[#117DDE] text-[11px] font-bold uppercase tracking-[2.5px] mb-1">
+                <div className="inline-flex items-center gap-2 text-[#4b3eff] text-[11px] font-bold uppercase tracking-[2.5px] mb-1">
                   <UserCheck className="w-4 h-4" />
                   Posting as {currentEmployee?.name}
                 </div>
@@ -1071,7 +1085,7 @@ export function EmployeeBlogPortal() {
             {previewMode ? (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/30">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#4b3eff] border border-[#4b3eff]/30">
                     {resolvedCategory || "Uncategorized"}
                   </span>
                   <span className="px-3 py-1 rounded-full text-[11px] font-mono text-cyan bg-cyan/10 border border-cyan/20">
@@ -1111,7 +1125,7 @@ export function EmployeeBlogPortal() {
                       className="w-10 h-10 rounded-full object-cover border border-white/20"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#117DDE]/20 border border-[#117DDE]/40 flex items-center justify-center text-sm font-black">
+                    <div className="w-10 h-10 rounded-full bg-[#4b3eff]/20 border border-[#4b3eff]/40 flex items-center justify-center text-sm font-black">
                       {currentEmployee?.name.charAt(0)}
                     </div>
                   )}
@@ -1122,13 +1136,20 @@ export function EmployeeBlogPortal() {
                 </div>
 
                 <div className="space-y-4 text-[#CBD2E6] text-sm sm:text-base leading-relaxed font-light min-h-[140px]">
-                  {(content.trim() || "Start writing your article to preview it here...")
-                    .split(/\n\s*\n/)
-                    .map((para, i) => (
-                      <p key={i} className="whitespace-pre-line">
-                        {para}
-                      </p>
-                    ))}
+                  {isHtmlContent(content) ? (
+                    <div
+                      className="rich-blog-content"
+                      dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(content) }}
+                    />
+                  ) : (
+                    (content.trim() || "Start writing your article to preview it here...")
+                      .split(/\n\s*\n/)
+                      .map((para, i) => (
+                        <p key={i} className="whitespace-pre-line">
+                          {para}
+                        </p>
+                      ))
+                  )}
                 </div>
 
                 {uploadedFiles.some(isVideoAttachment) && (
@@ -1173,7 +1194,7 @@ export function EmployeeBlogPortal() {
                             className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] border border-white/10"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <FileText className="w-4 h-4 text-[#117DDE] shrink-0" />
+                              <FileText className="w-4 h-4 text-[#4b3eff] shrink-0" />
                               <span className="text-xs text-white truncate">{file.name}</span>
                             </div>
                             <span className="text-[10px] font-mono text-white/45 shrink-0">
@@ -1195,7 +1216,7 @@ export function EmployeeBlogPortal() {
                     <select
                       value={selectedCategory}
                       onChange={(e) => setSelectedCategory(e.target.value)}
-                      className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#117DDE]"
+                      className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#4b3eff]"
                     >
                       {DEFAULT_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat} className="bg-[#0B0C18]">
@@ -1217,7 +1238,7 @@ export function EmployeeBlogPortal() {
                       value={tag}
                       onChange={(e) => setTag(e.target.value)}
                       placeholder="e.g. Dyno Test, HCU v2.4"
-                      className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                      className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                     />
                   </div>
                 </div>
@@ -1232,7 +1253,7 @@ export function EmployeeBlogPortal() {
                       value={customCategory}
                       onChange={(e) => setCustomCategory(e.target.value)}
                       placeholder="Write your own category (e.g. Thermal Engineering, Fleet Pilots)"
-                      className="bg-white/5 border border-[#117DDE]/50 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                      className="bg-white/5 border border-[#4b3eff]/50 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                       required
                     />
                   </div>
@@ -1247,7 +1268,7 @@ export function EmployeeBlogPortal() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Dyno Results on Tata Ace Architecture 2.0"
-                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                     required
                   />
                 </div>
@@ -1261,7 +1282,7 @@ export function EmployeeBlogPortal() {
                     value={excerpt}
                     onChange={(e) => setExcerpt(e.target.value)}
                     placeholder="One-line takeaway shown on the blog card..."
-                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE]"
+                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#4b3eff]"
                   />
                 </div>
 
@@ -1274,13 +1295,10 @@ export function EmployeeBlogPortal() {
                       {estimateReadTime(content)}
                     </span>
                   </div>
-                  <textarea
-                    rows={7}
+                  <RichBlogEditor
                     value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder="Write your full engineering note, road-test findings, or announcement. Separate paragraphs with a blank line."
-                    className="bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#117DDE] resize-y leading-relaxed"
-                    required
+                    onChange={setContent}
+                    placeholder="Write your full engineering note, road-test findings, or announcement. Use the toolbar above for bold, underline, alignment, tables, shapes, links, and more."
                   />
                 </div>
 
@@ -1326,9 +1344,9 @@ export function EmployeeBlogPortal() {
                         type="button"
                         disabled={uploadingFiles}
                         onClick={() => imageInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-[#117DDE]/15 hover:bg-[#117DDE]/25 border border-[#117DDE]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-[#4b3eff]/15 hover:bg-[#4b3eff]/25 border border-[#4b3eff]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
                       >
-                        <ImagePlus className="w-3.5 h-3.5 text-[#117DDE]" />
+                        <ImagePlus className="w-3.5 h-3.5 text-[#4b3eff]" />
                         Images
                       </button>
 
@@ -1336,9 +1354,9 @@ export function EmployeeBlogPortal() {
                         type="button"
                         disabled={uploadingFiles}
                         onClick={() => videoInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-[#117DDE]/15 hover:bg-[#117DDE]/25 border border-[#117DDE]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-[#4b3eff]/15 hover:bg-[#4b3eff]/25 border border-[#4b3eff]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
                       >
-                        <Video className="w-3.5 h-3.5 text-[#117DDE]" />
+                        <Video className="w-3.5 h-3.5 text-[#4b3eff]" />
                         Videos
                       </button>
 
@@ -1422,7 +1440,7 @@ export function EmployeeBlogPortal() {
                     whileTap={{ scale: 0.98 }}
                     type="submit"
                     disabled={submitting || uploadingFiles}
-                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#117DDE] hover:bg-[#198cf2] disabled:opacity-60 text-xs font-black uppercase tracking-[2px] text-white shadow-[0_0_24px_rgba(17,125,222,0.45)] transition-all cursor-pointer"
+                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] disabled:opacity-60 text-xs font-black uppercase tracking-[2px] text-white shadow-[0_0_24px_rgba(75,62,255,0.45)] transition-all cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     {submitting ? "Publishing..." : "Publish Post"}
@@ -1452,7 +1470,7 @@ export function EmployeeBlogPortal() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter published posts..."
-                className="w-full bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#117DDE]"
+                className="w-full bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#4b3eff]"
               />
             </div>
 
@@ -1475,10 +1493,10 @@ export function EmployeeBlogPortal() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.96 }}
                       onClick={() => setInspectPost(post)}
-                      className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-[#117DDE]/45 transition-all cursor-pointer group"
+                      className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-[#4b3eff]/45 transition-all cursor-pointer group"
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#117DDE] truncate">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4b3eff] truncate">
                           {post.category}
                         </span>
                         <span className="text-[10px] font-mono text-white/45 flex items-center gap-1 shrink-0">
@@ -1503,7 +1521,7 @@ export function EmployeeBlogPortal() {
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1">
-                            <Heart className="w-3 h-3 text-[#117DDE]" />
+                            <Heart className="w-3 h-3 text-[#4b3eff]" />
                             {post.likes}
                           </span>
                         </div>
@@ -1548,7 +1566,7 @@ export function EmployeeBlogPortal() {
               </button>
 
               <div className="flex flex-wrap items-center gap-2.5 mb-4 pr-10">
-                <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#117DDE]/15 text-[#117DDE] border border-[#117DDE]/30">
+                <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#4b3eff] border border-[#4b3eff]/30">
                   {inspectPost.category}
                 </span>
                 <span className="text-xs font-mono text-white/45">
@@ -1566,29 +1584,35 @@ export function EmployeeBlogPortal() {
                   <p className="text-xs text-[#A0A8C0]">{inspectPost.authorRole}</p>
                 </div>
 
-                {confirmDeleteId === inspectPost.id ? (
-                  <div className="flex items-center gap-2">
+                {canDeletePost(inspectPost, currentEmployee) ? (
+                  confirmDeleteId === inspectPost.id ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleDelete(inspectPost.id)}
+                        className="px-3.5 py-2 rounded-full bg-red-500/20 border border-red-500/50 text-red-300 text-xs font-bold hover:bg-red-500/30 cursor-pointer"
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-3 py-2 rounded-full bg-white/5 text-white/60 text-xs hover:text-white cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
                     <button
-                      onClick={() => handleDelete(inspectPost.id)}
-                      className="px-3.5 py-2 rounded-full bg-red-500/20 border border-red-500/50 text-red-300 text-xs font-bold hover:bg-red-500/30 cursor-pointer"
+                      onClick={() => setConfirmDeleteId(inspectPost.id)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 border border-white/10 text-xs text-white/60 hover:text-red-400 hover:border-red-400/40 cursor-pointer"
                     >
-                      Confirm Delete
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete Post
                     </button>
-                    <button
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="px-3 py-2 rounded-full bg-white/5 text-white/60 text-xs hover:text-white cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  )
                 ) : (
-                  <button
-                    onClick={() => setConfirmDeleteId(inspectPost.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 border border-white/10 text-xs text-white/60 hover:text-red-400 hover:border-red-400/40 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Delete Post
-                  </button>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-mono text-white/45">
+                    Author only
+                  </span>
                 )}
               </div>
 
@@ -1612,11 +1636,18 @@ export function EmployeeBlogPortal() {
               )}
 
               <div className="space-y-4 text-[#CBD2E6] text-sm sm:text-base leading-relaxed font-light">
-                {inspectPost.content.split(/\n\s*\n/).map((para, idx) => (
-                  <p key={idx} className="whitespace-pre-line">
-                    {para}
-                  </p>
-                ))}
+                {isHtmlContent(inspectPost.content) ? (
+                  <div
+                    className="rich-blog-content"
+                    dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(inspectPost.content) }}
+                  />
+                ) : (
+                  inspectPost.content.split(/\n\s*\n/).map((para, idx) => (
+                    <p key={idx} className="whitespace-pre-line">
+                      {para}
+                    </p>
+                  ))
+                )}
               </div>
 
               {inspectPost.attachments.some((a) => a.kind === "file" && isVideoAttachment(a)) && (
@@ -1668,10 +1699,10 @@ export function EmployeeBlogPortal() {
                         download={file.name}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#117DDE]/50"
+                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#4b3eff]/50"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <FileText className="w-4 h-4 text-[#117DDE] shrink-0" />
+                          <FileText className="w-4 h-4 text-[#4b3eff] shrink-0" />
                           <span className="text-xs text-white truncate">{file.name}</span>
                           <span className="text-[10px] font-mono text-white/45 shrink-0">
                             ({formatFileSize(file.size)})
@@ -1694,7 +1725,7 @@ export function EmployeeBlogPortal() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[250] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 px-4 sm:px-5 py-3 rounded-2xl bg-[#0F1020] border border-[#117DDE]/60 text-xs sm:text-sm text-white font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[250] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 px-4 sm:px-5 py-3 rounded-2xl bg-[#0F1020] border border-[#4b3eff]/60 text-xs sm:text-sm text-white font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             {toastMessage}

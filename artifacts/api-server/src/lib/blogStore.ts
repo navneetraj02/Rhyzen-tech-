@@ -16,6 +16,7 @@ export interface BlogPostDTO {
   content: string;
   category: BlogCategory;
   authorName: string;
+  authorEmail?: string | null;
   authorRole: string;
   authorImage?: string | null;
   authorBadge?: string;
@@ -33,6 +34,7 @@ export interface CreateBlogInput {
   content: string;
   category: BlogCategory;
   authorName: string;
+  authorEmail?: string | null;
   authorRole: string;
   authorImage?: string | null;
   authorBadge?: string;
@@ -267,10 +269,11 @@ export async function listBlogPosts(): Promise<BlogPostDTO[]> {
 
 export async function createBlogPost(input: CreateBlogInput): Promise<BlogPostDTO> {
   const cleanContent = input.content.trim();
+  const plainText = cleanContent.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   const excerpt =
     input.excerpt?.trim() ||
-    (cleanContent.length > 165 ? `${cleanContent.slice(0, 162).trim()}...` : cleanContent);
-  const readTime = estimateReadTime(cleanContent);
+    (plainText.length > 165 ? `${plainText.slice(0, 162).trim()}...` : plainText);
+  const readTime = estimateReadTime(plainText);
   const slug = makeSlug(input.title);
   const tag = input.tag?.trim() || "Team Update";
   const authorBadge = input.authorBadge?.trim() || "RHYGEN";
@@ -310,6 +313,7 @@ export async function createBlogPost(input: CreateBlogInput): Promise<BlogPostDT
     content: cleanContent,
     category: input.category,
     authorName: input.authorName.trim(),
+    authorEmail: input.authorEmail?.trim().toLowerCase() ?? null,
     authorRole: input.authorRole.trim(),
     authorImage: input.authorImage ?? null,
     authorBadge,
@@ -354,6 +358,22 @@ export async function toggleLikeBlogPost(id: string, delta: 1 | -1): Promise<Blo
   await writeJsonPosts(posts);
   broadcast({ type: "post_updated", post: updated });
   return updated;
+}
+
+export async function getBlogPostAuthor(id: string): Promise<{ authorEmail?: string | null; authorName: string } | null> {
+  if (db) {
+    const numericId = Number(id);
+    if (!Number.isFinite(numericId)) return null;
+    const rows = await db
+      .select({ authorName: blogPostsTable.authorName })
+      .from(blogPostsTable)
+      .where(eq(blogPostsTable.id, numericId))
+      .limit(1);
+    return rows.length > 0 ? { authorEmail: null, authorName: rows[0].authorName } : null;
+  }
+  const posts = await readJsonPosts();
+  const found = posts.find((p) => p.id === id);
+  return found ? { authorEmail: found.authorEmail ?? null, authorName: found.authorName } : null;
 }
 
 export async function deleteBlogPost(id: string): Promise<boolean> {

@@ -75,7 +75,7 @@ export function Team() {
               </div>
 
               {/* Founder / College Badge */}
-              <div className="absolute -top-3 -right-3 px-4 py-2 bg-cyan text-white text-[10px] font-black tracking-widest rounded-lg shadow-[0_0_20px_rgba(17,125,222,0.45)] z-20 transition-all duration-500 group-hover:bg-white group-hover:text-black group-hover:scale-110">
+              <div className="absolute -top-3 -right-3 px-4 py-2 bg-cyan text-white text-[10px] font-black tracking-widest rounded-lg shadow-[0_0_20px_rgba(75,62,255,0.45)] z-20 transition-all duration-500 group-hover:bg-white group-hover:text-black group-hover:scale-110">
                 {member.badge}
               </div>
             </motion.div>

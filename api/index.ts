@@ -391,6 +391,7 @@ async function ensureSchemaAndSeed(): Promise<void> {
           category TEXT NOT NULL,
           tag TEXT NOT NULL DEFAULT 'Team Update',
           author_name TEXT NOT NULL,
+          author_email TEXT,
           author_role TEXT NOT NULL,
           author_image TEXT,
           author_badge TEXT NOT NULL DEFAULT 'RHYGEN',
@@ -402,6 +403,11 @@ async function ensureSchemaAndSeed(): Promise<void> {
           updated_at TIMESTAMP NOT NULL DEFAULT NOW()
         );
       `);
+
+      // Safe migration for existing databases created before author_email existed
+      await pool.query(
+        "ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS author_email TEXT",
+      );
 
       // Seed existing employees with hashed firstname#2026 passwords (idempotent)
       const empCountRes = await pool.query<{ count: string }>(
@@ -515,6 +521,7 @@ function rowToPostDTO(row: Record<string, any>) {
     content: String(row.content),
     category: String(row.category),
     authorName: String(row.author_name),
+    authorEmail: row.author_email ? String(row.author_email) : null,
     authorRole: String(row.author_role),
     authorImage: row.author_image ?? null,
     authorBadge: row.author_badge ?? "RHYGEN",
@@ -872,33 +879,36 @@ export default async function handler(
 
     // POST /api/blogs
     if (pathname === "/api/blogs" && method === "POST") {
-      if (!requireAuth(req, res)) return;
+      const authEmployee = requireAuth(req, res);
+      if (!authEmployee) return;
       const body = await readJsonBody(req);
       const title = String(body.title || "").trim();
       const content = String(body.content || "").trim();
+      const plainTextContent = content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
       const category = String(body.category || "").trim();
-      const authorName = String(body.authorName || "").trim();
-      const authorRole = String(body.authorRole || "").trim();
+      const authorName = authEmployee.name.trim();
+      const authorEmail = authEmployee.email.trim().toLowerCase();
+      const authorRole = (authEmployee.role || String(body.authorRole || "")).trim();
 
-      if (title.length < 3 || content.length < 20 || category.length < 2 || !authorName) {
-        sendJson(res, 400, { error: "Please fill in title, category, and at least 20 characters of content." });
+      if (title.length < 3 || plainTextContent.length < 10 || category.length < 2 || !authorName) {
+        sendJson(res, 400, { error: "Please fill in title, category, and article content." });
         return;
       }
 
       const excerpt =
         String(body.excerpt || "").trim() ||
-        (content.length > 165 ? `${content.slice(0, 162).trim()}...` : content);
+        (plainTextContent.length > 165 ? `${plainTextContent.slice(0, 162).trim()}...` : plainTextContent);
       const tag = String(body.tag || "Team Update").trim().slice(0, 40) || "Team Update";
-      const authorBadge = String(body.authorBadge || "RHYGEN").trim().slice(0, 32) || "RHYGEN";
-      const authorImage = body.authorImage ? String(body.authorImage).trim() : null;
+      const authorBadge = (authEmployee.badge || String(body.authorBadge || "RHYGEN")).trim().slice(0, 32) || "RHYGEN";
+      const authorImage = authEmployee.image ?? (body.authorImage ? String(body.authorImage).trim() : null);
       const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 25) : [];
       const slug = makeSlug(title);
-      const readTime = estimateReadTime(content);
+      const readTime = estimateReadTime(plainTextContent);
 
       const inserted = await pool.query(
         `INSERT INTO blog_posts
-          (slug, title, excerpt, content, category, tag, author_name, author_role, author_image, author_badge, attachments, read_time, likes, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, 1, 'published')
+          (slug, title, excerpt, content, category, tag, author_name, author_email, author_role, author_image, author_badge, attachments, read_time, likes, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, 1, 'published')
          RETURNING *`,
         [
           slug,
@@ -908,6 +918,7 @@ export default async function handler(
           category,
           tag,
           authorName,
+          authorEmail,
           authorRole,
           authorImage,
           authorBadge,
@@ -940,19 +951,40 @@ export default async function handler(
       return;
     }
 
-    // DELETE /api/blogs/:id
+    // DELETE /api/blogs/:id (author-only!)
     const deleteMatch = pathname.match(/^\/api\/blogs\/(\d+)$/);
     if (deleteMatch && method === "DELETE") {
-      if (!requireAuth(req, res)) return;
+      const authEmployee = requireAuth(req, res);
+      if (!authEmployee) return;
       const id = Number(deleteMatch[1]);
-      const deleted = await pool.query(
-        "DELETE FROM blog_posts WHERE id = $1 RETURNING id",
+      const existing = await pool.query<{
+        id: number;
+        author_email: string | null;
+        author_name: string;
+      }>(
+        "SELECT id, author_email, author_name FROM blog_posts WHERE id = $1 LIMIT 1",
         [id],
       );
-      if (deleted.rows.length === 0) {
+      if (existing.rows.length === 0) {
         sendJson(res, 404, { error: "Blog post not found" });
         return;
       }
+      const post = existing.rows[0];
+      const matchesEmail =
+        Boolean(post.author_email) &&
+        post.author_email!.trim().toLowerCase() === authEmployee.email.trim().toLowerCase();
+      const matchesLegacyName =
+        !post.author_email &&
+        post.author_name.trim().toLowerCase() === authEmployee.name.trim().toLowerCase();
+
+      if (!matchesEmail && !matchesLegacyName) {
+        sendJson(res, 403, {
+          error: `Only the author (${post.author_name}) can delete this blog post.`,
+        });
+        return;
+      }
+
+      await pool.query("DELETE FROM blog_posts WHERE id = $1", [id]);
       sendJson(res, 200, { deleted: true, id: String(id) });
       return;
     }
