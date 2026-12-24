@@ -28,7 +28,13 @@ import {
 } from "lucide-react";
 import { teamMembers } from "../data/team";
 import { RichBlogEditor } from "./RichBlogEditor";
-import { isHtmlContent, sanitizeBlogHtml, stripHtmlToText } from "../lib/richContent";
+import {
+  extractFirstTableHtml,
+  getCardSummaryText,
+  isHtmlContent,
+  sanitizeBlogHtml,
+  stripHtmlToText,
+} from "../lib/richContent";
 import {
   authenticateEmployee,
   connectBlogStream,
@@ -534,7 +540,7 @@ export function EmployeeBlogPortal() {
     );
   }
 
-  // SCREEN 1: CLEAN WELCOME SCREEN (No published posts shown here)
+  // SCREEN 1: WELCOME SCREEN (Published Blogs on LEFT, Sign In / Sign Up on RIGHT)
   if (screen === "welcome") {
     return (
       <motion.div
@@ -545,7 +551,7 @@ export function EmployeeBlogPortal() {
       >
         {/* Minimal Top Header */}
         <header className="w-full border-b border-white/[0.07]">
-          <div className="container mx-auto px-5 sm:px-8 md:px-12 max-w-[1360px] py-5 flex items-center justify-between gap-4">
+          <div className="container mx-auto px-4 sm:px-8 md:px-12 max-w-[1360px] py-4 sm:py-5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <img
                 src="/logo_square.png"
@@ -568,76 +574,164 @@ export function EmployeeBlogPortal() {
           </div>
         </header>
 
-        {/* Clean Centered Editorial Intro */}
-        <div className="flex-1 flex items-center justify-center">
-          <div className="container mx-auto px-5 sm:px-8 md:px-12 max-w-[900px] py-12 md:py-16 text-center">
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col items-center"
-            >
-              <div className="flex items-center gap-3 mb-6">
-                <span className="w-8 h-[1px] bg-[#4b3eff]" />
-                <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#4b3eff]">
-                  Team Publishing Desk
-                </span>
-                <span className="w-8 h-[1px] bg-[#4b3eff]" />
-              </div>
+        {/* Balanced Split Layout: Published Blogs LEFT, Welcome & Auth Actions RIGHT */}
+        <div className="flex-1 flex items-center">
+          <div className="container mx-auto px-4 sm:px-8 md:px-12 max-w-[1360px] py-8 sm:py-12 md:py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              {/* LEFT Column: Already Published Blogs */}
+              <motion.div
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                className="lg:col-span-5 order-2 lg:order-1"
+              >
+                <div className="rounded-3xl bg-[#0B0C18]/90 border border-white/10 p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+                  <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-white/10">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-[2.5px] text-white/60 block">
+                        Published Blogs
+                      </span>
+                      <span className="text-[11px] text-white/35">
+                        Live on RHYGEN website
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold text-[#4b3eff] bg-[#4b3eff]/15 border border-[#4b3eff]/30 shrink-0">
+                      {posts.length} Live
+                    </span>
+                  </div>
 
-              <h1 className="text-[clamp(30px,5vw,60px)] font-black text-white tracking-tight leading-[1.06] mb-6">
-                Write from the lab. <br />
-                <span className="text-white/50 font-semibold">
-                  Publish straight to the road.
-                </span>
-              </h1>
+                  {loadingPosts ? (
+                    <p className="text-xs font-mono text-white/45 py-10 text-center">
+                      Loading published blogs...
+                    </p>
+                  ) : posts.length === 0 ? (
+                    <p className="text-xs text-white/45 py-10 text-center">
+                      No blogs published yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3 max-h-[430px] overflow-y-auto pr-1">
+                      {posts.map((post) => {
+                        const cleanSummary = getCardSummaryText(post.content, post.excerpt);
+                        const hasTable = Boolean(extractFirstTableHtml(post.content));
+                        return (
+                          <a
+                            key={post.id}
+                            href={`${mainSiteBlogUrl}?post=${encodeURIComponent(post.slug || post.id)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] hover:border-[#4b3eff]/50 transition-all group"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#4b3eff] truncate">
+                                {post.category}
+                              </span>
+                              <span className="text-[10px] font-mono text-white/40 shrink-0">
+                                {post.publishedAt}
+                              </span>
+                            </div>
 
-              <p className="text-sm sm:text-base md:text-lg text-[#A0A8C0] font-light leading-relaxed max-w-xl mb-9">
-                Every dyno run, HCU tuning note, and highway trial starts here. Sign in with your RHYGEN account or create one with your work email to publish rich articles, tables, shapes, images, videos, and engineering files.
-              </p>
+                            <p className="text-sm font-bold text-white leading-snug mb-1.5 group-hover:text-[#7b70ff] transition-colors line-clamp-2">
+                              {post.title}
+                            </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3.5">
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    setAuthTab("signin");
-                    setAuthError(null);
-                    setAuthInfo(null);
-                    setScreen("auth");
-                  }}
-                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(75,62,255,0.38)] transition-all cursor-pointer"
-                >
-                  Employee Sign In
-                  <ArrowRight className="w-4 h-4" />
-                </motion.button>
+                            {cleanSummary && (
+                              <p className="text-[11px] text-[#A0A8C0] font-light leading-relaxed mb-2.5 line-clamp-2">
+                                {cleanSummary}
+                              </p>
+                            )}
 
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => {
-                    setAuthTab("signup");
-                    setAuthError(null);
-                    setAuthInfo(null);
-                    setScreen("auth");
-                  }}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 text-xs font-bold uppercase tracking-[2px] text-white transition-all cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5 text-cyan" />
-                  Create Account
-                </motion.button>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-white/50">
+                              <span className="truncate">
+                                {post.authorName} · {post.readTime}
+                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {hasTable && (
+                                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#4b3eff]/15 text-[#7b70ff] border border-[#4b3eff]/30">
+                                    Table
+                                  </span>
+                                )}
+                                <ExternalLink className="w-3 h-3 text-white/35 group-hover:text-[#4b3eff] transition-colors" />
+                              </div>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
 
-                <a
-                  href={mainSiteBlogUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold text-white/55 hover:text-cyan transition-colors"
-                >
-                  Read Published Blog
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </motion.div>
+                  <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between text-[11px]">
+                    <span className="text-white/40">Click any post to open live</span>
+                    <a
+                      href={mainSiteBlogUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-[#4b3eff] hover:text-[#7b70ff] transition-colors"
+                    >
+                      Open Blog
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* RIGHT Column: Welcome & Employee Auth Actions */}
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                className="lg:col-span-7 order-1 lg:order-2"
+              >
+                <div className="flex items-center gap-3 mb-6">
+                  <span className="w-8 h-[1px] bg-[#4b3eff]" />
+                  <span className="text-[11px] font-bold uppercase tracking-[4px] text-[#4b3eff]">
+                    Team Publishing Desk
+                  </span>
+                </div>
+
+                <h1 className="text-[clamp(28px,4.6vw,58px)] font-black text-white tracking-tight leading-[1.06] mb-6">
+                  Write from the lab. <br />
+                  <span className="text-white/50 font-semibold">
+                    Publish straight to the road.
+                  </span>
+                </h1>
+
+                <p className="text-sm sm:text-base md:text-lg text-[#A0A8C0] font-light leading-relaxed max-w-xl mb-9">
+                  Every dyno run, HCU tuning note, and highway trial starts here. Sign in with your RHYGEN account or create one with your work email to publish rich articles, tables, shapes, images, videos, and engineering files.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      setAuthTab("signin");
+                      setAuthError(null);
+                      setAuthInfo(null);
+                      setScreen("auth");
+                    }}
+                    className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] text-xs font-black uppercase tracking-[2px] text-white shadow-[0_8px_28px_rgba(75,62,255,0.38)] transition-all cursor-pointer"
+                  >
+                    Employee Sign In
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      setAuthTab("signup");
+                      setAuthError(null);
+                      setAuthInfo(null);
+                      setScreen("auth");
+                    }}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 text-xs font-bold uppercase tracking-[2px] text-white transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-cyan" />
+                    Create Account
+                  </motion.button>
+                </div>
+              </motion.div>
+            </div>
           </div>
         </div>
       </motion.div>
