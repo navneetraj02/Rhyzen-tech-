@@ -254,6 +254,14 @@ function getPool(): pg.Pool {
   return poolInstance;
 }
 
+function getBlobToken(): string | undefined {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN;
+  const match = Object.keys(process.env).find(
+    (key) => key.endsWith("_READ_WRITE_TOKEN") && Boolean(process.env[key]),
+  );
+  return match ? process.env[match] : undefined;
+}
+
 function getSigningSecret(): string {
   return (
     process.env.JWT_SECRET ||
@@ -556,7 +564,7 @@ export default async function handler(
         status: "ok",
         runtime: "vercel",
         databaseConfigured: Boolean(getDbUrl()),
-        blobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+        blobConfigured: Boolean(getBlobToken()),
       });
       return;
     }
@@ -589,7 +597,8 @@ export default async function handler(
 
     // Direct browser -> Vercel Blob upload token endpoint (supports videos & any file up to 100 MB)
     if (pathname === "/api/blogs/upload-token" && method === "POST") {
-      if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      const blobToken = getBlobToken();
+      if (!blobToken) {
         sendJson(res, 503, {
           error:
             "File storage is not connected yet. In Vercel Dashboard, open Storage → Create Blob Store and redeploy.",
@@ -600,6 +609,7 @@ export default async function handler(
       const jsonResponse = await handleUpload({
         body,
         request: req,
+        token: blobToken,
         onBeforeGenerateToken: async (blobPathname) => {
           const employee = verifyEmployeeToken(extractBearerToken(req) || "");
           if (!employee) {
@@ -628,7 +638,8 @@ export default async function handler(
     // Small-file upload fallback via @vercel/blob put() (<= 4 MB due to Vercel request limit)
     if (pathname === "/api/blogs/upload" && method === "POST") {
       if (!requireAuth(req, res)) return;
-      if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      const blobToken = getBlobToken();
+      if (!blobToken) {
         sendJson(res, 503, {
           error:
             "File storage is not connected yet. In Vercel Dashboard, open Storage → Create Blob Store and redeploy.",
@@ -666,6 +677,7 @@ export default async function handler(
         access: "public",
         addRandomSuffix: true,
         contentType: mimeType,
+        token: blobToken,
       });
       const attachment: BlogAttachment = {
         id: `${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`,
