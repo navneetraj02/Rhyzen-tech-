@@ -262,3 +262,28 @@ html {
   border-top: 1px solid rgba(255, 255, 255, 0.18);
   margin: 1.2em 0;
 }
+.rich-blog-content figure[data-inline-image] {
+  margin: 18px auto;
+  max-width: 100%;
+  clear: both;
+}
+.rich-blog-content figure[data-inline-image] img,
+.rich-blog-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.rich-blog-content[contenteditable="true"] img {
+  cursor: pointer;
+}
+.rich-blog-content img[data-img-selected="true"] {
+  outline: 2px solid #4b3eff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(75, 62, 255, 0.22);
+}
+.rich-blog-content figure[data-inline-image] figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: rgba(203, 210, 230, 0.65);
+  text-align: center;
+}

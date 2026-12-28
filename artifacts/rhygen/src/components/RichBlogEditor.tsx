@@ -1,18 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlignCenter,
   AlignJustify,
   AlignLeft,
   AlignRight,
   Bold,
+  Check,
   Code,
+  Crop,
   Highlighter,
+  ImagePlus,
   IndentDecrease,
   IndentIncrease,
   Italic,
   Link2,
   List,
   ListOrdered,
+  Loader2,
   Maximize2,
   Minimize2,
   Minus,
@@ -20,6 +25,7 @@ import {
   Quote,
   Redo2,
   RemoveFormatting,
+  RotateCcw,
   Shapes,
   Strikethrough,
   Subscript,
@@ -29,13 +35,21 @@ import {
   Undo2,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
-import { stripHtmlToText } from "../lib/richContent";
+import { buildInlineImageHtml, stripHtmlToText } from "../lib/richContent";
+import { resolveMediaUrl, type BlogAttachment } from "../lib/blogApi";
+
+export interface RichBlogEditorHandle {
+  insertImages: (images: BlogAttachment[]) => void;
+  focus: () => void;
+}
 
 interface RichBlogEditorProps {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  onUploadImage?: (file: File) => Promise<BlogAttachment>;
 }
 
 const TEXT_COLORS = [
@@ -128,10 +142,56 @@ const SHAPE_PRESETS = [
   },
 ];
 
-export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorProps) {
+function hasVisualContent(html: string): boolean {
+  return (
+    stripHtmlToText(html).length > 0 ||
+    html.includes("<table") ||
+    html.includes("<svg") ||
+    html.includes("<img") ||
+    html.includes("data-shape")
+  );
+}
+
+interface OverlayRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+interface CropBox {
+  x: number; // normalized 0..1
+  y: number;
+  w: number;
+  h: number;
+}
+
+type HandleMode = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "move";
+
+const FULL_CROP_BOX: CropBox = { x: 0, y: 0, w: 1, h: 1 };
+
+function clampNum(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export const RichBlogEditor = forwardRef<RichBlogEditorHandle, RichBlogEditorProps>(
+  function RichBlogEditor({ value, onChange, placeholder, onUploadImage }, ref) {
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const inlineImageInputRef = useRef<HTMLInputElement | null>(null);
+  const selectedImgRef = useRef<HTMLImageElement | null>(null);
   const lastHtmlRef = useRef<string>("");
   const savedRangeRef = useRef<Range | null>(null);
+  const dragRef = useRef<{
+    kind: "resize" | "crop";
+    handle: HandleMode;
+    startX: number;
+    startY: number;
+    startWidth: number;
+    startHeight: number;
+    maxWidth: number;
+    startCrop: CropBox;
+  } | null>(null);
 
   const [openMenu, setOpenMenu] = useState<
     null | "textColor" | "highlight" | "table" | "shapes" | "link"
@@ -143,16 +203,92 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [insideTable, setInsideTable] = useState(false);
-  const [isEmpty, setIsEmpty] = useState(() => stripHtmlToText(value).length === 0);
+  const [selectedImageState, setSelectedImageState] = useState<{
+    width: string;
+    align: "left" | "center" | "right";
+  } | null>(null);
+  const [imgOverlay, setImgOverlay] = useState<OverlayRect | null>(null);
+  const [imageMode, setImageMode] = useState<"resize" | "crop">("resize");
+  const [cropBox, setCropBox] = useState<CropBox>(FULL_CROP_BOX);
+  const [applyingCrop, setApplyingCrop] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [isEmpty, setIsEmpty] = useState(() => !hasVisualContent(value));
+
+  const syncImageOverlay = useCallback(() => {
+    const img = selectedImgRef.current;
+    const wrap = canvasWrapRef.current;
+    const ed = editorRef.current;
+    if (!img || !wrap || !ed || !img.isConnected) {
+      setImgOverlay(null);
+      return;
+    }
+    const imgRect = img.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const edRect = ed.getBoundingClientRect();
+    // Hide overlay when image is scrolled completely outside the visible editor area
+    if (
+      imgRect.width === 0 ||
+      imgRect.height === 0 ||
+      imgRect.bottom < edRect.top ||
+      imgRect.top > edRect.bottom
+    ) {
+      setImgOverlay(null);
+      return;
+    }
+    setImgOverlay({
+      top: imgRect.top - wrapRect.top,
+      left: imgRect.left - wrapRect.left,
+      width: imgRect.width,
+      height: imgRect.height,
+    });
+  }, []);
+
+  // Keep overlay handles glued to the selected image on scroll & resize
+  useEffect(() => {
+    const ed = editorRef.current;
+    const onUpdate = () => syncImageOverlay();
+    ed?.addEventListener("scroll", onUpdate, { passive: true });
+    window.addEventListener("resize", onUpdate);
+    return () => {
+      ed?.removeEventListener("scroll", onUpdate);
+      window.removeEventListener("resize", onUpdate);
+    };
+  }, [syncImageOverlay, expanded]);
+
+  // Preserve innerHTML when toggling fullscreen portal mount
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    if (el.innerHTML !== lastHtmlRef.current) {
+      el.innerHTML = lastHtmlRef.current || value;
+      setIsEmpty(!hasVisualContent(el.innerHTML));
+    }
+    syncImageOverlay();
+  }, [expanded, value, syncImageOverlay]);
+
+  const clearSelectedImage = () => {
+    if (selectedImgRef.current) {
+      selectedImgRef.current.removeAttribute("data-img-selected");
+      selectedImgRef.current = null;
+    }
+    setSelectedImageState(null);
+    setImgOverlay(null);
+    setImageMode("resize");
+    setCropBox(FULL_CROP_BOX);
+  };
 
   // Sync external clears (e.g., after publishing a post)
   useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
     if (value !== lastHtmlRef.current) {
+      clearSelectedImage();
       el.innerHTML = value;
       lastHtmlRef.current = value;
-      setIsEmpty(stripHtmlToText(value).length === 0 && !value.includes("<table") && !value.includes("<svg"));
+      setIsEmpty(!hasVisualContent(value));
     }
   }, [value]);
 
@@ -191,9 +327,13 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
   const emitChange = () => {
     const el = editorRef.current;
     if (!el) return;
-    const html = el.innerHTML;
+    const clone = el.cloneNode(true) as HTMLDivElement;
+    clone.querySelectorAll("[data-img-selected]").forEach((node) => {
+      node.removeAttribute("data-img-selected");
+    });
+    const html = clone.innerHTML;
     lastHtmlRef.current = html;
-    setIsEmpty(stripHtmlToText(html).length === 0 && !html.includes("<table") && !html.includes("<svg") && !html.includes("data-shape"));
+    setIsEmpty(!hasVisualContent(html));
     onChange(html);
   };
 
@@ -209,6 +349,451 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
     document.execCommand("insertHTML", false, snippet);
     saveSelection();
     emitChange();
+  };
+
+  const insertInlineImages = (images: BlogAttachment[]) => {
+    const el = editorRef.current;
+    if (!el || images.length === 0) return;
+    clearSelectedImage();
+    const snippet = images.map((img) => buildInlineImageHtml(img)).join("");
+
+    // Use saved range if it's still inside the editor; otherwise append at the end
+    const saved = savedRangeRef.current;
+    const canRestore = Boolean(saved && el.contains(saved.commonAncestorContainer));
+
+    if (canRestore && saved) {
+      el.focus();
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(saved);
+      }
+      const inserted = document.execCommand("insertHTML", false, snippet);
+      if (!inserted) {
+        el.insertAdjacentHTML("beforeend", snippet);
+      }
+    } else {
+      el.insertAdjacentHTML("beforeend", snippet);
+      el.focus();
+      const lastChild = el.lastElementChild;
+      if (lastChild) {
+        const range = document.createRange();
+        range.setStart(lastChild, 0);
+        range.collapse(true);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+    }
+
+    saveSelection();
+    emitChange();
+  };
+
+  useImperativeHandle(ref, () => ({
+    insertImages: (images: BlogAttachment[]) => insertInlineImages(images),
+    focus: () => editorRef.current?.focus(),
+  }));
+
+  const handleUploadAndInsertFiles = async (files: File[]) => {
+    const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return;
+    if (!onUploadImage) {
+      setUploadError("Image upload is not configured.");
+      return;
+    }
+    setUploadError(null);
+    setUploadingImage(true);
+    try {
+      const uploaded: BlogAttachment[] = [];
+      for (const file of imageFiles) {
+        const att = await onUploadImage(file);
+        uploaded.push(att);
+      }
+      insertInlineImages(uploaded);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Failed to upload image.");
+    } finally {
+      setUploadingImage(false);
+      if (inlineImageInputRef.current) inlineImageInputRef.current.value = "";
+    }
+  };
+
+  const selectImageElement = (img: HTMLImageElement) => {
+    if (selectedImgRef.current && selectedImgRef.current !== img) {
+      selectedImgRef.current.removeAttribute("data-img-selected");
+    }
+    selectedImgRef.current = img;
+    img.setAttribute("data-img-selected", "true");
+    const figure = img.closest("figure[data-inline-image]") as HTMLElement | null;
+    const currentAlign = (figure?.getAttribute("data-align") || "center") as
+      | "left"
+      | "center"
+      | "right";
+    const maxWidth = figure?.style.maxWidth || "100%";
+    const widthPreset = maxWidth.includes("50%")
+      ? "50%"
+      : maxWidth.includes("75%")
+        ? "75%"
+        : "100%";
+    setSelectedImageState({ width: widthPreset, align: currentAlign });
+    setImageMode("resize");
+    setCropBox(FULL_CROP_BOX);
+    requestAnimationFrame(() => syncImageOverlay());
+  };
+
+  const startResizeDrag = (handle: HandleMode, e: React.PointerEvent) => {
+    const img = selectedImgRef.current;
+    const ed = editorRef.current;
+    if (!img || !ed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const imgRect = img.getBoundingClientRect();
+    const edStyle = window.getComputedStyle(ed);
+    const padX =
+      (parseFloat(edStyle.paddingLeft) || 0) + (parseFloat(edStyle.paddingRight) || 0);
+    const maxWidth = Math.max(120, ed.clientWidth - padX);
+
+    dragRef.current = {
+      kind: "resize",
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      startWidth: imgRect.width,
+      startHeight: imgRect.height,
+      maxWidth,
+      startCrop: cropBox,
+    };
+    setIsResizing(true);
+
+    const onMove = (ev: PointerEvent) => {
+      const drag = dragRef.current;
+      const currentImg = selectedImgRef.current;
+      if (!drag || drag.kind !== "resize" || !currentImg) return;
+      const dx = ev.clientX - drag.startX;
+      const dy = ev.clientY - drag.startY;
+      const aspect = drag.startWidth / Math.max(1, drag.startHeight);
+
+      let deltaW = 0;
+      if (drag.handle.includes("e")) deltaW = dx;
+      else if (drag.handle.includes("w")) deltaW = -dx;
+      else if (drag.handle === "s") deltaW = dy * aspect;
+      else if (drag.handle === "n") deltaW = -dy * aspect;
+
+      const nextW = Math.round(clampNum(drag.startWidth + deltaW, 60, drag.maxWidth));
+      const figure = currentImg.closest("figure[data-inline-image]") as HTMLElement | null;
+      if (figure) {
+        figure.style.maxWidth = "100%";
+        figure.style.width = "100%";
+      }
+      currentImg.style.width = `${nextW}px`;
+      currentImg.style.height = "auto";
+      currentImg.style.maxWidth = "100%";
+      currentImg.style.maxHeight = "none";
+      syncImageOverlay();
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      dragRef.current = null;
+      setIsResizing(false);
+      syncImageOverlay();
+      emitChange();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const startCropDrag = (handle: HandleMode, e: React.PointerEvent) => {
+    const img = selectedImgRef.current;
+    if (!img) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const imgRect = img.getBoundingClientRect();
+    if (imgRect.width <= 0 || imgRect.height <= 0) return;
+
+    dragRef.current = {
+      kind: "crop",
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      startWidth: imgRect.width,
+      startHeight: imgRect.height,
+      maxWidth: imgRect.width,
+      startCrop: cropBox,
+    };
+
+    const MIN = 0.08;
+    const onMove = (ev: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || drag.kind !== "crop") return;
+      const dx = (ev.clientX - drag.startX) / drag.startWidth;
+      const dy = (ev.clientY - drag.startY) / drag.startHeight;
+      const r = drag.startCrop;
+
+      if (drag.handle === "move") {
+        setCropBox({
+          x: clampNum(r.x + dx, 0, 1 - r.w),
+          y: clampNum(r.y + dy, 0, 1 - r.h),
+          w: r.w,
+          h: r.h,
+        });
+        return;
+      }
+
+      let left = r.x;
+      let top = r.y;
+      let right = r.x + r.w;
+      let bottom = r.y + r.h;
+
+      if (drag.handle.includes("w")) left = clampNum(r.x + dx, 0, right - MIN);
+      if (drag.handle.includes("e")) right = clampNum(r.x + r.w + dx, left + MIN, 1);
+      if (drag.handle.includes("n")) top = clampNum(r.y + dy, 0, bottom - MIN);
+      if (drag.handle.includes("s")) bottom = clampNum(r.y + r.h + dy, top + MIN, 1);
+
+      setCropBox({
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
+      });
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      dragRef.current = null;
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const handleToggleInlineCrop = () => {
+    if (!selectedImgRef.current) return;
+    if (imageMode === "crop") {
+      setImageMode("resize");
+      setCropBox(FULL_CROP_BOX);
+    } else {
+      setUploadError(null);
+      setCropBox(FULL_CROP_BOX);
+      setImageMode("crop");
+      syncImageOverlay();
+    }
+  };
+
+  const handleApplyInlineCrop = async () => {
+    const img = selectedImgRef.current;
+    if (!img || !onUploadImage) return;
+    const isUnchanged =
+      cropBox.x <= 0.005 &&
+      cropBox.y <= 0.005 &&
+      cropBox.w >= 0.995 &&
+      cropBox.h >= 0.995;
+    if (isUnchanged) {
+      setImageMode("resize");
+      setCropBox(FULL_CROP_BOX);
+      return;
+    }
+
+    setApplyingCrop(true);
+    setUploadError(null);
+    try {
+      const displayRect = img.getBoundingClientRect();
+      const targetDisplayWidth = Math.max(60, Math.round(displayRect.width * cropBox.w));
+
+      const rawSrc = resolveMediaUrl(img.getAttribute("src") || "");
+      const sourceImg = new Image();
+      if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("blob:")) {
+        sourceImg.crossOrigin = "anonymous";
+      }
+      await new Promise<void>((resolve, reject) => {
+        sourceImg.onload = () => resolve();
+        sourceImg.onerror = () => reject(new Error("Could not load image for cropping."));
+        sourceImg.src = rawSrc;
+      });
+
+      const sx = Math.round(cropBox.x * sourceImg.naturalWidth);
+      const sy = Math.round(cropBox.y * sourceImg.naturalHeight);
+      const sw = Math.max(1, Math.round(cropBox.w * sourceImg.naturalWidth));
+      const sh = Math.max(1, Math.round(cropBox.h * sourceImg.naturalHeight));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = sw;
+      canvas.height = sh;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable.");
+      ctx.drawImage(sourceImg, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const altName = img.getAttribute("alt")?.trim() || "article-image.jpg";
+      const isPng = altName.toLowerCase().endsWith(".png");
+      const outMime = isPng ? "image/png" : "image/jpeg";
+      const outExt = isPng ? ".png" : ".jpg";
+      const base = altName.replace(/\.[^.]+$/, "").replace(/-cropped$/, "");
+
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, outMime, isPng ? undefined : 0.92);
+      });
+      if (!blob) throw new Error("Failed to export cropped image.");
+
+      const file = new File([blob], `${base}-cropped${outExt}`, { type: outMime });
+      const uploaded = await onUploadImage(file);
+
+      img.setAttribute("src", resolveMediaUrl(uploaded.url));
+      img.setAttribute("alt", uploaded.name);
+      img.setAttribute("data-attachment-id", uploaded.id);
+      img.style.width = `${targetDisplayWidth}px`;
+      img.style.height = "auto";
+      img.style.maxWidth = "100%";
+      img.style.maxHeight = "none";
+      const figure = img.closest("figure[data-inline-image]") as HTMLElement | null;
+      if (figure) {
+        figure.setAttribute("data-attachment-id", uploaded.id);
+        figure.style.maxWidth = "100%";
+        figure.style.width = "100%";
+      }
+
+      setImageMode("resize");
+      setCropBox(FULL_CROP_BOX);
+      requestAnimationFrame(() => syncImageOverlay());
+      emitChange();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : "Could not crop this image.",
+      );
+    } finally {
+      setApplyingCrop(false);
+    }
+  };
+
+  const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (openMenu) setOpenMenu(null);
+    const target = e.target as HTMLElement | null;
+    if (target && target.tagName === "IMG") {
+      selectImageElement(target as HTMLImageElement);
+      return;
+    }
+    if (selectedImgRef.current) {
+      clearSelectedImage();
+    }
+  };
+
+  const updateSelectedImageStyle = (opts: {
+    width?: "25%" | "50%" | "75%" | "100%";
+    align?: "left" | "center" | "right";
+  }) => {
+    const img = selectedImgRef.current;
+    if (!img) return;
+    let figure = img.closest("figure[data-inline-image]") as HTMLElement | null;
+    if (!figure) {
+      figure = document.createElement("figure");
+      figure.setAttribute("data-inline-image", "true");
+      figure.setAttribute("data-align", "center");
+      figure.style.margin = "18px auto";
+      figure.style.width = "100%";
+      figure.style.maxWidth = "100%";
+      figure.style.textAlign = "center";
+      img.parentNode?.insertBefore(figure, img);
+      figure.appendChild(img);
+    }
+
+    const nextWidth = opts.width || selectedImageState?.width || "100%";
+    const nextAlign = opts.align || selectedImageState?.align || "center";
+
+    if (opts.width) {
+      // Clear fixed px width so percentage presets take full effect
+      img.style.width = opts.width === "100%" ? "100%" : "100%";
+      img.style.height = "auto";
+      img.style.maxHeight = "none";
+      img.style.maxWidth = "100%";
+      figure.style.maxWidth = opts.width === "100%" ? "100%" : opts.width;
+      figure.style.width = "100%";
+    }
+
+    figure.setAttribute("data-align", nextAlign);
+    if (nextAlign === "left") {
+      figure.style.margin = "18px auto 18px 0";
+      figure.style.textAlign = "left";
+    } else if (nextAlign === "right") {
+      figure.style.margin = "18px 0 18px auto";
+      figure.style.textAlign = "right";
+    } else {
+      figure.style.margin = "18px auto";
+      figure.style.textAlign = "center";
+    }
+
+    setSelectedImageState({ width: nextWidth, align: nextAlign });
+    requestAnimationFrame(() => syncImageOverlay());
+    emitChange();
+  };
+
+  const handleDeleteSelectedImage = () => {
+    const img = selectedImgRef.current;
+    if (!img) return;
+    const figure = img.closest("figure[data-inline-image]");
+    if (figure) {
+      figure.remove();
+    } else {
+      img.remove();
+    }
+    selectedImgRef.current = null;
+    setSelectedImageState(null);
+    setImgOverlay(null);
+    setImageMode("resize");
+    setCropBox(FULL_CROP_BOX);
+    emitChange();
+  };
+
+  const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!onUploadImage) return;
+    const items = Array.from(e.clipboardData?.files || []);
+    const imageFiles = items.filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return;
+    e.preventDefault();
+    saveSelection();
+    void handleUploadAndInsertFiles(imageFiles);
+  };
+
+  const handleEditorDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    setIsDraggingImage(false);
+    if (!onUploadImage) return;
+    const files = Array.from(e.dataTransfer?.files || []);
+    const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (imageFiles.length === 0) return;
+    e.preventDefault();
+
+    // Place caret at the exact drop point if the browser supports it
+    const doc = document as Document & {
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+      caretPositionFromPoint?: (
+        x: number,
+        y: number,
+      ) => { offsetNode: Node; offset: number } | null;
+    };
+    if (typeof doc.caretRangeFromPoint === "function") {
+      const range = doc.caretRangeFromPoint(e.clientX, e.clientY);
+      if (range && editorRef.current?.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange();
+      }
+    } else if (typeof doc.caretPositionFromPoint === "function") {
+      const pos = doc.caretPositionFromPoint(e.clientX, e.clientY);
+      if (pos && editorRef.current?.contains(pos.offsetNode)) {
+        const range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+        range.collapse(true);
+        savedRangeRef.current = range;
+      }
+    }
+
+    void handleUploadAndInsertFiles(imageFiles);
   };
 
   const handleBlockFormat = (tag: string) => {
@@ -368,11 +953,11 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
 
   const wordCount = stripHtmlToText(value).split(/\s+/).filter(Boolean).length;
 
-  return (
+  const editorShell = (
     <div
       className={
         expanded
-          ? "fixed inset-3 sm:inset-6 z-[300] flex flex-col rounded-2xl border border-[#4b3eff]/60 bg-[#090A14] shadow-[0_30px_90px_rgba(0,0,0,0.85)] overflow-hidden"
+          ? "fixed inset-2 sm:inset-4 z-[300] flex flex-col rounded-2xl border border-[#4b3eff]/60 bg-[#090A14] shadow-[0_30px_90px_rgba(0,0,0,0.85)] overflow-hidden"
           : "rounded-2xl border border-white/15 bg-white/[0.03] overflow-hidden focus-within:border-[#4b3eff] transition-colors"
       }
     >
@@ -622,6 +1207,41 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
             )}
           </div>
 
+          {/* Insert Inline Image */}
+          {onUploadImage && (
+            <>
+              <input
+                ref={inlineImageInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  void handleUploadAndInsertFiles(files);
+                }}
+              />
+              <button
+                type="button"
+                disabled={uploadingImage}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  saveSelection();
+                }}
+                onClick={() => inlineImageInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-white/85 hover:text-white bg-[#4b3eff]/15 hover:bg-[#4b3eff]/30 border border-[#4b3eff]/35 transition-colors cursor-pointer disabled:opacity-60"
+                title="Insert image at cursor position"
+              >
+                {uploadingImage ? (
+                  <Loader2 className="w-3.5 h-3.5 text-[#7b70ff] animate-spin" />
+                ) : (
+                  <ImagePlus className="w-3.5 h-3.5 text-[#7b70ff]" />
+                )}
+                <span>{uploadingImage ? "Uploading..." : "Image"}</span>
+              </button>
+            </>
+          )}
+
           {/* Insert Table */}
           <div className="relative">
             <button
@@ -705,62 +1325,162 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
             )}
           </div>
 
-          {/* Contextual Table Controls */}
-          {insideTable && (
-            <div className="flex items-center gap-1 ml-auto pl-2 border-l border-white/10">
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleAddTableRow}
-                className="inline-flex items-center gap-0.5 px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-white/80 cursor-pointer"
-                title="Add row"
-              >
-                <Plus className="w-3 h-3" /> Row
-              </button>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleAddTableCol}
-                className="inline-flex items-center gap-0.5 px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-white/80 cursor-pointer"
-                title="Add column"
-              >
-                <Plus className="w-3 h-3" /> Col
-              </button>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleDeleteTable}
-                className="p-1 rounded bg-red-500/15 hover:bg-red-500/30 text-red-300 cursor-pointer"
-                title="Delete table"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            </div>
-          )}
-          {/* Expand / Fullscreen Writing Mode */}
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className={`${toolBtn} ml-auto`}
-            title={expanded ? "Exit Fullscreen" : "Expand Writing Pad"}
-          >
-            {expanded ? <Minimize2 className="w-3.5 h-3.5 text-[#4b3eff]" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          </button>
+          {/* Contextual Table & Image Controls + Expand */}
+          <div className="flex flex-wrap items-center gap-1 ml-auto">
+            {selectedImageState && (
+              <div className="flex items-center gap-1 pl-2 border-l border-white/10">
+                {onUploadImage && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={handleToggleInlineCrop}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold border cursor-pointer ${
+                      imageMode === "crop"
+                        ? "bg-[#4b3eff] border-[#4b3eff] text-white"
+                        : "bg-[#4b3eff]/20 hover:bg-[#4b3eff]/40 border-[#4b3eff]/40 text-white"
+                    }`}
+                    title="Crop image directly inside the editor"
+                  >
+                    <Crop className="w-3 h-3" />
+                    {imageMode === "crop" ? "Cropping" : "Crop"}
+                  </button>
+                )}
+                {(["25%", "50%", "75%", "100%"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => updateSelectedImageStyle({ width: sz })}
+                    className={`px-1.5 py-1 rounded text-[10px] font-semibold cursor-pointer ${
+                      selectedImageState.width === sz
+                        ? "bg-[#4b3eff] text-white"
+                        : "bg-white/5 hover:bg-white/15 text-white/80"
+                    }`}
+                    title={`Set image width to ${sz}`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+                {(["left", "center", "right"] as const).map((al) => (
+                  <button
+                    key={al}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => updateSelectedImageStyle({ align: al })}
+                    className={`p-1 rounded cursor-pointer ${
+                      selectedImageState.align === al
+                        ? "bg-[#4b3eff] text-white"
+                        : "bg-white/5 hover:bg-white/15 text-white/80"
+                    }`}
+                    title={`Align image ${al}`}
+                  >
+                    {al === "left" ? (
+                      <AlignLeft className="w-3 h-3" />
+                    ) : al === "center" ? (
+                      <AlignCenter className="w-3 h-3" />
+                    ) : (
+                      <AlignRight className="w-3 h-3" />
+                    )}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleDeleteSelectedImage}
+                  className="p-1 rounded bg-red-500/15 hover:bg-red-500/30 text-red-300 cursor-pointer"
+                  title="Remove image from article"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+
+            {insideTable && (
+              <div className="flex items-center gap-1 pl-2 border-l border-white/10">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleAddTableRow}
+                  className="inline-flex items-center gap-0.5 px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-white/80 cursor-pointer"
+                  title="Add row"
+                >
+                  <Plus className="w-3 h-3" /> Row
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleAddTableCol}
+                  className="inline-flex items-center gap-0.5 px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-white/80 cursor-pointer"
+                  title="Add column"
+                >
+                  <Plus className="w-3 h-3" /> Col
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleDeleteTable}
+                  className="p-1 rounded bg-red-500/15 hover:bg-red-500/30 text-red-300 cursor-pointer"
+                  title="Delete table"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+
+            {/* Expand / Fullscreen Writing Mode */}
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className={toolBtn}
+              title={expanded ? "Exit Fullscreen" : "Expand Writing Pad"}
+            >
+              {expanded ? <Minimize2 className="w-3.5 h-3.5 text-[#4b3eff]" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
+        {uploadError && (
+          <p className="text-[11px] text-red-400 px-1 pt-0.5">{uploadError}</p>
+        )}
       </div>
 
       {/* Writing Canvas */}
-      <div className={`relative ${expanded ? "flex-1 flex flex-col min-h-0" : ""}`} onClick={() => openMenu && setOpenMenu(null)}>
+      <div
+        ref={canvasWrapRef}
+        className={`relative ${expanded ? "flex-1 flex flex-col min-h-0" : ""} ${
+          isDraggingImage ? "ring-2 ring-inset ring-[#4b3eff] bg-[#4b3eff]/10" : ""
+        }`}
+        onClick={() => openMenu && setOpenMenu(null)}
+        onDragOver={(e) => {
+          if (onUploadImage && Array.from(e.dataTransfer.types || []).includes("Files")) {
+            e.preventDefault();
+            setIsDraggingImage(true);
+          }
+        }}
+        onDragLeave={() => setIsDraggingImage(false)}
+        onDrop={handleEditorDrop}
+      >
         {isEmpty && (
           <div className="pointer-events-none absolute top-5 left-5 right-5 text-sm sm:text-base text-white/30 leading-relaxed">
-            {placeholder || "Start writing your article... Use the toolbar above for headings, fonts, custom sizes, bold, underline, alignment, tables, shapes, links, and more."}
+            {placeholder || "Start writing your article... Use the toolbar above for headings, fonts, custom sizes, bold, underline, images, tables, shapes, links, and more."}
+          </div>
+        )}
+        {isDraggingImage && (
+          <div className="pointer-events-none absolute inset-3 rounded-xl border-2 border-dashed border-[#7b70ff] bg-[#0B0C18]/75 flex items-center justify-center z-30">
+            <span className="text-xs sm:text-sm font-bold text-white">
+              Drop image here to insert inline
+            </span>
           </div>
         )}
         <div
           ref={editorRef}
           contentEditable
           suppressContentEditableWarning
-          onInput={emitChange}
+          onInput={() => {
+            emitChange();
+            syncImageOverlay();
+          }}
+          onClick={handleEditorClick}
+          onPaste={handleEditorPaste}
           onBlur={() => {
             saveSelection();
             emitChange();
@@ -771,13 +1491,215 @@ export function RichBlogEditor({ value, onChange, placeholder }: RichBlogEditorP
             expanded ? "flex-1 min-h-0" : "min-h-[420px] sm:min-h-[520px] md:min-h-[600px] max-h-[85vh]"
           }`}
         />
+
+        {/* In-Place Image Resize & Crop Overlay (stays right on the editor page) */}
+        {imgOverlay && selectedImageState && (
+          <div
+            style={{
+              top: `${imgOverlay.top}px`,
+              left: `${imgOverlay.left}px`,
+              width: `${imgOverlay.width}px`,
+              height: `${imgOverlay.height}px`,
+            }}
+            className="pointer-events-none absolute z-30"
+          >
+            {/* Floating Mini Action Pill */}
+            <div
+              onMouseDown={(e) => e.preventDefault()}
+              className="pointer-events-auto absolute -top-11 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2 py-1 rounded-full bg-[#0D0E1D]/95 border border-[#4b3eff]/60 shadow-[0_10px_28px_rgba(0,0,0,0.75)] whitespace-nowrap"
+            >
+              {imageMode === "crop" ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={applyingCrop}
+                    onClick={() => void handleApplyInlineCrop()}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#4b3eff] hover:bg-[#5f53ff] disabled:opacity-60 text-[11px] font-bold text-white cursor-pointer"
+                  >
+                    <Check className="w-3 h-3" />
+                    {applyingCrop ? "Applying..." : "Apply Crop"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={applyingCrop}
+                    onClick={() => setCropBox(FULL_CROP_BOX)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/15 text-[11px] text-white/80 cursor-pointer"
+                    title="Reset crop box"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    disabled={applyingCrop}
+                    onClick={() => {
+                      setImageMode("resize");
+                      setCropBox(FULL_CROP_BOX);
+                    }}
+                    className="p-1 rounded-full bg-white/5 hover:bg-white/15 text-white/75 cursor-pointer"
+                    title="Cancel crop"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  {onUploadImage && (
+                    <button
+                      type="button"
+                      onClick={handleToggleInlineCrop}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#4b3eff]/25 hover:bg-[#4b3eff]/45 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      <Crop className="w-3 h-3 text-[#7b70ff]" />
+                      Crop
+                    </button>
+                  )}
+                  <span className="w-px h-3.5 bg-white/15 mx-0.5" />
+                  {(["25%", "50%", "75%", "100%"] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => updateSelectedImageStyle({ width: sz })}
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${
+                        selectedImageState.width === sz
+                          ? "bg-[#4b3eff] text-white"
+                          : "text-white/75 hover:bg-white/10"
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  ))}
+                  <span className="w-px h-3.5 bg-white/15 mx-0.5" />
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelectedImage}
+                    className="p-1 rounded-full hover:bg-red-500/25 text-red-300 cursor-pointer"
+                    title="Delete image"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {imageMode === "resize" ? (
+              <div className="w-full h-full border-2 border-[#7b70ff] rounded-xl relative">
+                {/* 4 Corner Drag Handles to resize smaller/bigger */}
+                {(
+                  [
+                    { h: "nw", cls: "-top-2 -left-2 cursor-nwse-resize" },
+                    { h: "ne", cls: "-top-2 -right-2 cursor-nesw-resize" },
+                    { h: "sw", cls: "-bottom-2 -left-2 cursor-nesw-resize" },
+                    { h: "se", cls: "-bottom-2 -right-2 cursor-nwse-resize" },
+                  ] as const
+                ).map((item) => (
+                  <div
+                    key={item.h}
+                    onPointerDown={(e) => startResizeDrag(item.h, e)}
+                    title="Drag to resize image"
+                    className={`pointer-events-auto absolute w-3.5 h-3.5 rounded-sm bg-white border-2 border-[#4b3eff] shadow-[0_0_8px_rgba(0,0,0,0.7)] touch-none ${item.cls}`}
+                  />
+                ))}
+
+                {/* Side Drag Handles */}
+                <div
+                  onPointerDown={(e) => startResizeDrag("w", e)}
+                  title="Drag to resize width"
+                  className="pointer-events-auto absolute top-1/2 -left-1.5 -translate-y-1/2 w-2.5 h-8 rounded-full bg-white border-2 border-[#4b3eff] shadow cursor-ew-resize touch-none"
+                />
+                <div
+                  onPointerDown={(e) => startResizeDrag("e", e)}
+                  title="Drag to resize width"
+                  className="pointer-events-auto absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-8 rounded-full bg-white border-2 border-[#4b3eff] shadow cursor-ew-resize touch-none"
+                />
+
+                {/* Bottom Handle */}
+                <div
+                  onPointerDown={(e) => startResizeDrag("s", e)}
+                  title="Drag to resize image"
+                  className="pointer-events-auto absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-8 h-2.5 rounded-full bg-white border-2 border-[#4b3eff] shadow cursor-ns-resize touch-none"
+                />
+
+                {/* Live Pixel Size Pill */}
+                <div
+                  className={`pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 text-[10px] font-mono text-white transition-opacity ${
+                    isResizing ? "opacity-100" : "opacity-80"
+                  }`}
+                >
+                  {Math.round(imgOverlay.width)} × {Math.round(imgOverlay.height)} px
+                </div>
+              </div>
+            ) : (
+              /* In-Place Crop Frame directly on the image inside the editor */
+              <div className="w-full h-full relative overflow-hidden rounded-xl">
+                <div
+                  onPointerDown={(e) => startCropDrag("move", e)}
+                  style={{
+                    left: `${cropBox.x * 100}%`,
+                    top: `${cropBox.y * 100}%`,
+                    width: `${cropBox.w * 100}%`,
+                    height: `${cropBox.h * 100}%`,
+                    boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.65)",
+                  }}
+                  className="pointer-events-auto absolute border-2 border-[#7b70ff] cursor-move touch-none"
+                >
+                  {/* Rule-of-thirds lines */}
+                  <div className="pointer-events-none absolute inset-0">
+                    <div className="absolute left-1/3 top-0 bottom-0 w-px bg-white/35" />
+                    <div className="absolute left-2/3 top-0 bottom-0 w-px bg-white/35" />
+                    <div className="absolute top-1/3 left-0 right-0 h-px bg-white/35" />
+                    <div className="absolute top-2/3 left-0 right-0 h-px bg-white/35" />
+                  </div>
+
+                  {/* Corner Crop Handles */}
+                  {(
+                    [
+                      { h: "nw", cls: "-top-1.5 -left-1.5 cursor-nwse-resize" },
+                      { h: "ne", cls: "-top-1.5 -right-1.5 cursor-nesw-resize" },
+                      { h: "sw", cls: "-bottom-1.5 -left-1.5 cursor-nesw-resize" },
+                      { h: "se", cls: "-bottom-1.5 -right-1.5 cursor-nwse-resize" },
+                    ] as const
+                  ).map((item) => (
+                    <div
+                      key={item.h}
+                      onPointerDown={(e) => startCropDrag(item.h, e)}
+                      className={`pointer-events-auto absolute w-3.5 h-3.5 rounded-sm bg-white border-2 border-[#4b3eff] shadow touch-none ${item.cls}`}
+                    />
+                  ))}
+
+                  {/* Edge Crop Handles */}
+                  <div
+                    onPointerDown={(e) => startCropDrag("n", e)}
+                    className="pointer-events-auto absolute -top-1.5 left-1/2 -translate-x-1/2 w-7 h-2 rounded-full bg-white border border-[#4b3eff] cursor-ns-resize touch-none"
+                  />
+                  <div
+                    onPointerDown={(e) => startCropDrag("s", e)}
+                    className="pointer-events-auto absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-7 h-2 rounded-full bg-white border border-[#4b3eff] cursor-ns-resize touch-none"
+                  />
+                  <div
+                    onPointerDown={(e) => startCropDrag("w", e)}
+                    className="pointer-events-auto absolute top-1/2 -left-1.5 -translate-y-1/2 w-2 h-7 rounded-full bg-white border border-[#4b3eff] cursor-ew-resize touch-none"
+                  />
+                  <div
+                    onPointerDown={(e) => startCropDrag("e", e)}
+                    className="pointer-events-auto absolute top-1/2 -right-1.5 -translate-y-1/2 w-2 h-7 rounded-full bg-white border border-[#4b3eff] cursor-ew-resize touch-none"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Subtle Footer Bar */}
       <div className="px-4 py-1.5 border-t border-white/[0.06] bg-[#0B0C18]/60 flex items-center justify-between text-[10px] font-mono text-white/40">
-        <span>Rich Editor · Supports formatting, tables & shapes</span>
+        <span>Rich Editor · Click any placed image to drag its corners smaller/bigger or crop inline</span>
         <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
       </div>
     </div>
   );
-}
+
+  return expanded && typeof document !== "undefined"
+    ? createPortal(editorShell, document.body)
+    : editorShell;
+});

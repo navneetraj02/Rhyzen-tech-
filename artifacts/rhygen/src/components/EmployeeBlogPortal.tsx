@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -27,11 +28,14 @@ import {
   X,
 } from "lucide-react";
 import { teamMembers } from "../data/team";
-import { RichBlogEditor } from "./RichBlogEditor";
+import { RichBlogEditor, type RichBlogEditorHandle } from "./RichBlogEditor";
 import {
   extractFirstTableHtml,
   getCardSummaryText,
+  getGalleryImages,
+  isAttachmentEmbeddedInContent,
   isHtmlContent,
+  removeAttachmentFromHtml,
   sanitizeBlogHtml,
   stripHtmlToText,
 } from "../lib/richContent";
@@ -133,11 +137,13 @@ export function EmployeeBlogPortal() {
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
   const [attachments, setAttachments] = useState<BlogAttachment[]>([]);
+  const [inlineImageIds, setInlineImageIds] = useState<Set<string>>(() => new Set());
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const editorRef = useRef<RichBlogEditorHandle | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -205,6 +211,24 @@ export function EmployeeBlogPortal() {
       active = false;
     };
   }, []);
+
+  // Lock background page scroll and support Escape while full-screen inspect reader is open
+  useEffect(() => {
+    if (!inspectPost || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setInspectPost(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [inspectPost]);
 
   // Restore saved employee session if valid
   useEffect(() => {
@@ -415,6 +439,32 @@ export function EmployeeBlogPortal() {
     setScreen("welcome");
   };
 
+  const handleUploadInlineImage = async (file: File): Promise<BlogAttachment> => {
+    if (!authToken) {
+      throw new Error("Please sign in first.");
+    }
+    const attachment = await uploadBlogAttachment(file, authToken);
+    setAttachments((prev) =>
+      prev.some((a) => a.id === attachment.id) ? prev : [...prev, attachment],
+    );
+    setInlineImageIds((prev) => {
+      const next = new Set(prev);
+      next.add(attachment.id);
+      return next;
+    });
+    return attachment;
+  };
+
+  const handleInsertImageIntoEditor = (img: BlogAttachment) => {
+    setInlineImageIds((prev) => {
+      const next = new Set(prev);
+      next.add(img.id);
+      return next;
+    });
+    editorRef.current?.insertImages([img]);
+    showToast(`Inserted "${img.name}" into your article`);
+  };
+
   const handleFilesSelected = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0 || !authToken) return;
     setFormError(null);
@@ -426,10 +476,23 @@ export function EmployeeBlogPortal() {
         const attachment = await uploadBlogAttachment(file, authToken);
         uploaded.push(attachment);
       }
+      const uploadedImgs = uploaded.filter((a) => a.kind === "image");
       setAttachments((prev) => [...prev, ...uploaded]);
-      showToast(
-        `Uploaded ${uploaded.length} file${uploaded.length > 1 ? "s" : ""} ready to attach`,
-      );
+      if (uploadedImgs.length > 0) {
+        setInlineImageIds((prev) => {
+          const next = new Set(prev);
+          uploadedImgs.forEach((img) => next.add(img.id));
+          return next;
+        });
+        editorRef.current?.insertImages(uploadedImgs);
+        showToast(
+          `Inserted ${uploadedImgs.length} image${uploadedImgs.length > 1 ? "s" : ""} inline — click any image in the editor to resize or crop`,
+        );
+      } else {
+        showToast(
+          `Uploaded ${uploaded.length} file${uploaded.length > 1 ? "s" : ""} ready to attach`,
+        );
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "File upload failed.");
     } finally {
@@ -441,7 +504,17 @@ export function EmployeeBlogPortal() {
   };
 
   const handleRemoveAttachment = (id: string) => {
+    const target = attachments.find((a) => a.id === id);
     setAttachments((prev) => prev.filter((a) => a.id !== id));
+    setInlineImageIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    if (target && target.kind === "image") {
+      setContent((prev) => removeAttachmentFromHtml(prev, target));
+    }
   };
 
   const resolvedCategory =
@@ -480,6 +553,12 @@ export function EmployeeBlogPortal() {
       return;
     }
 
+    const finalAttachments = attachments.filter((att) => {
+      if (att.kind !== "image") return true;
+      if (!inlineImageIds.has(att.id)) return true;
+      return isAttachmentEmbeddedInContent(content, att);
+    });
+
     setSubmitting(true);
     try {
       const created = await publishBlogPost(
@@ -493,7 +572,7 @@ export function EmployeeBlogPortal() {
           authorImage: currentEmployee.image ?? null,
           authorBadge: currentEmployee.badge || "RHYGEN",
           tag: tag.trim() || "Team Update",
-          attachments,
+          attachments: finalAttachments,
         },
         authToken,
       );
@@ -508,6 +587,7 @@ export function EmployeeBlogPortal() {
         setSelectedCategory(DEFAULT_CATEGORIES[0]);
       }
       setAttachments([]);
+      setInlineImageIds(new Set());
       setPreviewMode(false);
       showToast(`Published "${created.title}" to RHYGEN`);
     } catch (err) {
@@ -1004,6 +1084,7 @@ export function EmployeeBlogPortal() {
 
   // SCREEN 3: EMPLOYEE WRITING PORTAL (Cleaned up: removed unwanted badges, added Switch Employee & Custom Category)
   const uploadedImages = attachments.filter((a) => a.kind === "image");
+  const previewGalleryImages = getGalleryImages(content, attachments, inlineImageIds);
   const uploadedFiles = attachments.filter((a) => a.kind === "file");
 
   return (
@@ -1016,7 +1097,7 @@ export function EmployeeBlogPortal() {
     >
       {/* Clean Portal Top Header */}
       <header className="sticky top-0 z-50 glass-header border-b border-white/10">
-        <div className="container mx-auto px-4 sm:px-6 md:px-10 max-w-[1400px] py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full px-4 sm:px-6 lg:px-10 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <img
               src="/logo_square.png"
@@ -1081,7 +1162,7 @@ export function EmployeeBlogPortal() {
       </header>
 
       {/* Full-Width Portal Body with Clean Tab Switcher */}
-      <main className="container mx-auto px-3 sm:px-6 md:px-10 max-w-[1200px] py-6 sm:py-8">
+      <main className="w-full px-3 sm:px-6 lg:px-10 py-5 sm:py-6">
         <div className="inline-flex items-center gap-1.5 p-1 rounded-full bg-white/[0.04] border border-white/10 mb-6">
           <button
             type="button"
@@ -1112,7 +1193,7 @@ export function EmployeeBlogPortal() {
         <div className="w-full">
           {/* Full-Width Employee Blog Composer */}
           {studioTab === "write" && (
-          <section className="w-full !min-h-0 !block glass-ui rounded-2xl sm:rounded-[28px] p-4 sm:p-7 md:p-10 border border-white/10">
+          <section className="w-full !min-h-0 !block glass-ui rounded-2xl p-4 sm:p-6 lg:p-8 border border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
               <div>
                 <div className="inline-flex items-center gap-2 text-[#4b3eff] text-[11px] font-bold uppercase tracking-[2.5px] mb-1">
@@ -1165,9 +1246,9 @@ export function EmployeeBlogPortal() {
                   {title.trim() || "Your Blog Title Will Appear Here"}
                 </h2>
 
-                {uploadedImages.length > 0 && (
+                {previewGalleryImages.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {uploadedImages.map((img) => (
+                    {previewGalleryImages.map((img) => (
                       <div
                         key={img.id}
                         className="rounded-xl overflow-hidden border border-white/10 bg-black/40 p-1.5 flex items-center justify-center"
@@ -1361,9 +1442,11 @@ export function EmployeeBlogPortal() {
                     </span>
                   </div>
                   <RichBlogEditor
+                    ref={editorRef}
                     value={content}
                     onChange={setContent}
-                    placeholder="Write your full engineering note, road-test findings, or announcement. Use the toolbar above for bold, underline, alignment, tables, shapes, links, and more."
+                    onUploadImage={handleUploadInlineImage}
+                    placeholder="Write your full engineering note, road-test findings, or announcement. Click Image in the toolbar (or paste/drop) to place images right between text and tables."
                   />
                 </div>
 
@@ -1376,7 +1459,7 @@ export function EmployeeBlogPortal() {
                         Images & File Sharing
                       </p>
                       <p className="text-[11px] text-white/45 mt-0.5">
-                        Attach images, videos, audio, PDFs, Office docs, CSV, ZIP, CAD, or any file (up to 100 MB each)
+                        Images insert right at your cursor between text & tables. Also attach videos, audio, PDFs, docs, CSV, ZIP, CAD (up to 100 MB each).
                       </p>
                     </div>
 
@@ -1443,29 +1526,48 @@ export function EmployeeBlogPortal() {
 
                   {uploadedImages.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {uploadedImages.map((img) => (
-                        <div
-                          key={img.id}
-                          className="relative group rounded-xl overflow-hidden border border-white/15 bg-black/40"
-                        >
-                          <img
-                            src={resolveMediaUrl(img.url)}
-                            alt={img.name}
-                            className="w-full h-24 object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveAttachment(img.id)}
-                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center opacity-85 hover:bg-red-500 cursor-pointer"
-                            title="Remove image"
+                      {uploadedImages.map((img) => {
+                        const isInserted = isAttachmentEmbeddedInContent(content, img);
+                        return (
+                          <div
+                            key={img.id}
+                            className="relative group rounded-xl overflow-hidden border border-white/15 bg-black/40"
                           >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                          <p className="px-2 py-1 text-[10px] text-white/75 truncate">
-                            {img.name}
-                          </p>
-                        </div>
-                      ))}
+                            <img
+                              src={resolveMediaUrl(img.url)}
+                              alt={img.name}
+                              className="w-full h-24 object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAttachment(img.id)}
+                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center opacity-85 hover:bg-red-500 cursor-pointer"
+                              title="Remove image"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                            <div className="px-2 py-1.5 flex items-center justify-between gap-1.5">
+                              <p className="text-[10px] text-white/75 truncate flex-1">
+                                {img.name}
+                              </p>
+                              {isInserted ? (
+                                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                                  Inline
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleInsertImageIntoEditor(img)}
+                                  className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#4b3eff]/25 hover:bg-[#4b3eff]/45 text-white border border-[#4b3eff]/50 shrink-0 cursor-pointer"
+                                  title="Insert image at cursor inside the article"
+                                >
+                                  Insert
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -1603,188 +1705,214 @@ export function EmployeeBlogPortal() {
         </div>
       </main>
 
-      {/* Inspect / Delete Post Modal */}
-      <AnimatePresence>
-        {inspectPost && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => {
-              setInspectPost(null);
-              setConfirmDeleteId(null);
-            }}
-            className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-xl flex items-center justify-center p-3 sm:p-5 md:p-8"
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.97 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[#0B0C18] border border-white/15 rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-9 relative"
-            >
-              <button
-                onClick={() => {
-                  setInspectPost(null);
-                  setConfirmDeleteId(null);
-                }}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white cursor-pointer"
+      {/* Full-Viewport Responsive Inspect / Delete Post Reader */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {inspectPost && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="fixed inset-0 z-[200] bg-[#070710] overflow-y-auto flex flex-col"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <div className="sticky top-0 z-20 w-full bg-[#070710]/95 backdrop-blur-xl border-b border-white/10">
+                  <div className="w-full px-4 sm:px-8 md:px-12 lg:px-16 py-3.5 sm:py-4 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInspectPost(null);
+                        setConfirmDeleteId(null);
+                      }}
+                      className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-[2px] text-white/75 hover:text-white transition-colors cursor-pointer group shrink-0"
+                    >
+                      <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-1 text-[#7b70ff]" />
+                      <span>Back to Posts</span>
+                    </button>
 
-              <div className="flex flex-wrap items-center gap-2.5 mb-4 pr-10">
-                <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#4b3eff] border border-[#4b3eff]/30">
-                  {inspectPost.category}
-                </span>
-                <span className="text-xs font-mono text-white/45">
-                  {inspectPost.publishedAt} · {inspectPost.readTime}
-                </span>
-              </div>
+                    <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                      {canDeletePost(inspectPost, currentEmployee) ? (
+                        confirmDeleteId === inspectPost.id ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleDelete(inspectPost.id)}
+                              className="px-3.5 py-1.5 rounded-full bg-red-500/20 border border-red-500/50 text-red-300 text-xs font-bold hover:bg-red-500/30 cursor-pointer"
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-3 py-1.5 rounded-full bg-white/5 text-white/60 text-xs hover:text-white cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteId(inspectPost.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-white/70 hover:text-red-400 hover:border-red-400/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete
+                          </button>
+                        )
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-mono text-white/45">
+                          Author only
+                        </span>
+                      )}
 
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white mb-5">
-                {inspectPost.title}
-              </h2>
-
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-white/10">
-                <div>
-                  <p className="text-sm font-bold text-white">{inspectPost.authorName}</p>
-                  <p className="text-xs text-[#A0A8C0]">{inspectPost.authorRole}</p>
-                </div>
-
-                {canDeletePost(inspectPost, currentEmployee) ? (
-                  confirmDeleteId === inspectPost.id ? (
-                    <div className="flex items-center gap-2">
                       <button
-                        onClick={() => handleDelete(inspectPost.id)}
-                        className="px-3.5 py-2 rounded-full bg-red-500/20 border border-red-500/50 text-red-300 text-xs font-bold hover:bg-red-500/30 cursor-pointer"
+                        type="button"
+                        onClick={() => {
+                          setInspectPost(null);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-white/75 hover:text-white cursor-pointer"
+                        aria-label="Close post"
                       >
-                        Confirm Delete
-                      </button>
-                      <button
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="px-3 py-2 rounded-full bg-white/5 text-white/60 text-xs hover:text-white cursor-pointer"
-                      >
-                        Cancel
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmDeleteId(inspectPost.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 border border-white/10 text-xs text-white/60 hover:text-red-400 hover:border-red-400/40 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete Post
-                    </button>
-                  )
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-mono text-white/45">
-                    Author only
-                  </span>
-                )}
-              </div>
+                  </div>
+                </div>
 
-              {inspectPost.attachments.some((a) => a.kind === "image") && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-                  {inspectPost.attachments
-                    .filter((a) => a.kind === "image")
-                    .map((img) => (
+                <motion.article
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 12 }}
+                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                  className="w-full px-4 sm:px-8 md:px-12 lg:px-16 py-8 sm:py-12 flex-1"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5 mb-5">
+                    <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#4b3eff]/15 text-[#7b70ff] border border-[#4b3eff]/30">
+                      {inspectPost.category}
+                    </span>
+                    <span className="text-xs font-mono text-white/50">
+                      {inspectPost.publishedAt} · {inspectPost.readTime}
+                    </span>
+                  </div>
+
+                  <h2 className="text-[clamp(24px,4vw,42px)] font-extrabold text-white leading-[1.15] tracking-tight mb-6">
+                    {inspectPost.title}
+                  </h2>
+
+                  <div className="pb-6 mb-8 border-b border-white/10">
+                    <p className="text-sm sm:text-base font-bold text-white">{inspectPost.authorName}</p>
+                    <p className="text-xs sm:text-sm text-[#A0A8C0]">{inspectPost.authorRole}</p>
+                  </div>
+
+                  {(() => {
+                    const inspectGalleryImages = getGalleryImages(
+                      inspectPost.content,
+                      inspectPost.attachments,
+                    );
+                    if (inspectGalleryImages.length === 0) return null;
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+                        {inspectGalleryImages.map((img) => (
+                          <div
+                            key={img.id}
+                            className="rounded-2xl overflow-hidden border border-white/10 bg-black/40 p-2 flex items-center justify-center"
+                          >
+                            <img
+                              src={resolveMediaUrl(img.url)}
+                              alt={img.name}
+                              className="w-full max-h-[360px] object-contain rounded-xl"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+
+                  <div className="space-y-5 text-[#CBD2E6] text-[15px] sm:text-base md:text-[17px] leading-[1.8] font-light">
+                    {isHtmlContent(inspectPost.content) ? (
                       <div
-                        key={img.id}
-                        className="rounded-xl overflow-hidden border border-white/10 bg-black/40 p-1.5 flex items-center justify-center"
-                      >
-                        <img
-                          src={resolveMediaUrl(img.url)}
-                          alt={img.name}
-                          className="w-full max-h-52 object-contain rounded-lg"
-                        />
+                        className="rich-blog-content"
+                        dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(inspectPost.content) }}
+                      />
+                    ) : (
+                      inspectPost.content.split(/\n\s*\n/).map((para, idx) => (
+                        <p key={idx} className="whitespace-pre-line">
+                          {para}
+                        </p>
+                      ))
+                    )}
+                  </div>
+
+                  {inspectPost.attachments.some((a) => a.kind === "file" && isVideoAttachment(a)) && (
+                    <div className="grid grid-cols-1 gap-4 mt-8">
+                      {inspectPost.attachments
+                        .filter((a) => a.kind === "file" && isVideoAttachment(a))
+                        .map((vid) => (
+                          <div key={vid.id} className="rounded-2xl overflow-hidden border border-white/10 bg-black">
+                            <video
+                              src={resolveMediaUrl(vid.url)}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="w-full max-h-[520px] object-contain bg-black"
+                            />
+                            <div className="px-4 py-2 flex items-center justify-between gap-2 text-xs text-white/60">
+                              <span className="truncate">{vid.name}</span>
+                              <span className="font-mono shrink-0">{formatFileSize(vid.size)}</span>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+
+                  {inspectPost.attachments.some((a) => a.kind === "file" && isAudioAttachment(a)) && (
+                    <div className="space-y-3 mt-8">
+                      {inspectPost.attachments
+                        .filter((a) => a.kind === "file" && isAudioAttachment(a))
+                        .map((aud) => (
+                          <div key={aud.id} className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+                            <p className="text-xs sm:text-sm text-white truncate">{aud.name}</p>
+                            <audio src={resolveMediaUrl(aud.url)} controls className="w-full" />
+                          </div>
+                        ))}
+                    </div>
+                  )}
+
+                  {inspectPost.attachments.some((a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a)) && (
+                    <div className="mt-10 pt-6 border-t border-white/10 space-y-3">
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/50">
+                        Shared Files
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {inspectPost.attachments
+                          .filter((a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a))
+                          .map((file) => (
+                            <a
+                              key={file.id}
+                              href={resolveMediaUrl(file.url)}
+                              download={file.name}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 hover:border-[#4b3eff]/50"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <FileText className="w-4 h-4 text-[#7b70ff] shrink-0" />
+                                <span className="text-xs sm:text-sm text-white truncate">{file.name}</span>
+                                <span className="text-[11px] font-mono text-white/45 shrink-0">
+                                  ({formatFileSize(file.size)})
+                                </span>
+                              </div>
+                              <Download className="w-4 h-4 text-[#7b70ff] shrink-0" />
+                            </a>
+                          ))}
                       </div>
-                    ))}
-                </div>
-              )}
-
-              <div className="space-y-4 text-[#CBD2E6] text-sm sm:text-base leading-relaxed font-light">
-                {isHtmlContent(inspectPost.content) ? (
-                  <div
-                    className="rich-blog-content"
-                    dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(inspectPost.content) }}
-                  />
-                ) : (
-                  inspectPost.content.split(/\n\s*\n/).map((para, idx) => (
-                    <p key={idx} className="whitespace-pre-line">
-                      {para}
-                    </p>
-                  ))
-                )}
-              </div>
-
-              {inspectPost.attachments.some((a) => a.kind === "file" && isVideoAttachment(a)) && (
-                <div className="grid grid-cols-1 gap-3 mb-6">
-                  {inspectPost.attachments
-                    .filter((a) => a.kind === "file" && isVideoAttachment(a))
-                    .map((vid) => (
-                      <div key={vid.id} className="rounded-xl overflow-hidden border border-white/10 bg-black">
-                        <video
-                          src={resolveMediaUrl(vid.url)}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="w-full max-h-72 object-contain bg-black"
-                        />
-                        <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-white/60">
-                          <span className="truncate">{vid.name}</span>
-                          <span className="font-mono shrink-0">{formatFileSize(vid.size)}</span>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              {inspectPost.attachments.some((a) => a.kind === "file" && isAudioAttachment(a)) && (
-                <div className="space-y-2 mb-6">
-                  {inspectPost.attachments
-                    .filter((a) => a.kind === "file" && isAudioAttachment(a))
-                    .map((aud) => (
-                      <div key={aud.id} className="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
-                        <p className="text-xs text-white truncate">{aud.name}</p>
-                        <audio src={resolveMediaUrl(aud.url)} controls className="w-full" />
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              {inspectPost.attachments.some((a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a)) && (
-                <div className="mt-6 pt-5 border-t border-white/10 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-white/50">
-                    Shared Files
-                  </p>
-                  {inspectPost.attachments
-                    .filter((a) => a.kind === "file" && !isVideoAttachment(a) && !isAudioAttachment(a))
-                    .map((file) => (
-                      <a
-                        key={file.id}
-                        href={resolveMediaUrl(file.url)}
-                        download={file.name}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#4b3eff]/50"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <FileText className="w-4 h-4 text-[#4b3eff] shrink-0" />
-                          <span className="text-xs text-white truncate">{file.name}</span>
-                          <span className="text-[10px] font-mono text-white/45 shrink-0">
-                            ({formatFileSize(file.size)})
-                          </span>
-                        </div>
-                        <Download className="w-4 h-4 text-cyan shrink-0" />
-                      </a>
-                    ))}
-                </div>
-              )}
-            </motion.div>
-          </motion.div>
+                    </div>
+                  )}
+                </motion.article>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
 
       {/* Toast */}
       <AnimatePresence>

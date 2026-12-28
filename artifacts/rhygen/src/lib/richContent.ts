@@ -1,6 +1,8 @@
+import { resolveMediaUrl } from "./blogApi";
+
 export function isHtmlContent(content: string): boolean {
   if (!content) return false;
-  return /<\/?(p|div|h[1-6]|ul|ol|li|table|thead|tbody|tr|th|td|blockquote|pre|code|strong|b|em|i|u|s|strike|sub|sup|span|font|a|hr|br|svg)\b/i.test(
+  return /<\/?(p|div|h[1-6]|ul|ol|li|table|thead|tbody|tr|th|td|blockquote|pre|code|strong|b|em|i|u|s|strike|sub|sup|span|font|a|hr|br|svg|img|figure|figcaption)\b/i.test(
     content,
   );
 }
@@ -64,6 +66,7 @@ const ALLOWED_TAGS = new Set([
   "td",
   "figure",
   "figcaption",
+  "img",
   "svg",
   "path",
   "circle",
@@ -75,6 +78,10 @@ const ALLOWED_TAGS = new Set([
 
 const ALLOWED_ATTRS = new Set([
   "href",
+  "src",
+  "alt",
+  "title",
+  "loading",
   "target",
   "rel",
   "style",
@@ -87,6 +94,9 @@ const ALLOWED_ATTRS = new Set([
   "align",
   "data-shape",
   "data-callout",
+  "data-inline-image",
+  "data-attachment-id",
+  "data-align",
   "viewbox",
   "width",
   "height",
@@ -117,6 +127,161 @@ function isSafeUrl(url: string): boolean {
     return true;
   }
   return false;
+}
+
+function isSafeImageUrl(url: string): boolean {
+  const trimmed = url.trim().toLowerCase();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return true;
+  }
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return true;
+  }
+  if (/^data:image\/(png|jpe?g|webp|gif|bmp|avif);base64,/i.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export function buildInlineImageHtml(img: { id: string; name: string; url: string }): string {
+  const safeId = escapeHtmlAttr(img.id);
+  const safeAlt = escapeHtmlAttr(img.name || "Article image");
+  const resolvedSrc = escapeHtmlAttr(resolveMediaUrl(img.url));
+  return `<figure data-inline-image="true" data-attachment-id="${safeId}" data-align="center" style="margin:18px auto;width:100%;max-width:760px;text-align:center;"><img src="${resolvedSrc}" alt="${safeAlt}" data-attachment-id="${safeId}" data-inline-image="true" loading="lazy" style="max-width:100%;max-height:460px;width:auto;height:auto;display:inline-block;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.35);object-fit:contain;" /></figure><p><br></p>`;
+}
+
+function normalizeImagePath(url: string): string {
+  const trimmed = (url || "").trim();
+  if (!trimmed) return "";
+  try {
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+      const parsed = new URL(trimmed);
+      if (parsed.pathname.startsWith("/api/uploads/")) {
+        return parsed.pathname;
+      }
+      return `${parsed.origin}${parsed.pathname}`;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return trimmed.split("?")[0];
+}
+
+export function isAttachmentEmbeddedInContent(
+  content: string,
+  attachment: { id: string; url: string },
+): boolean {
+  if (!content || !/<img\b/i.test(content)) return false;
+  const targetId = (attachment.id || "").trim();
+  const targetPath = normalizeImagePath(attachment.url);
+
+  if (typeof window !== "undefined" && typeof DOMParser !== "undefined") {
+    try {
+      const doc = new DOMParser().parseFromString(content, "text/html");
+      const imgs = Array.from(doc.body.querySelectorAll("img"));
+      return imgs.some((img) => {
+        const attrId = img.getAttribute("data-attachment-id")?.trim();
+        if (targetId && attrId && attrId === targetId) return true;
+        const src = img.getAttribute("src")?.trim() || "";
+        if (!src) return false;
+        if (src === attachment.url || src === resolveMediaUrl(attachment.url)) return true;
+        return Boolean(targetPath) && normalizeImagePath(src) === targetPath;
+      });
+    } catch {
+      // fallback below
+    }
+  }
+
+  if (targetId && content.includes(`data-attachment-id="${targetId}"`)) {
+    return true;
+  }
+  if (attachment.url && content.includes(attachment.url)) {
+    return true;
+  }
+  if (targetPath && content.includes(targetPath)) {
+    return true;
+  }
+  return false;
+}
+
+export function removeAttachmentFromHtml(
+  content: string,
+  attachment: { id: string; url: string },
+): string {
+  if (!content || !/<img\b/i.test(content)) return content;
+  if (typeof window === "undefined" || typeof DOMParser === "undefined") {
+    return content;
+  }
+  const targetId = (attachment.id || "").trim();
+  const targetPath = normalizeImagePath(attachment.url);
+  const doc = new DOMParser().parseFromString(content, "text/html");
+  let changed = false;
+
+  Array.from(doc.body.querySelectorAll("img")).forEach((img) => {
+    const attrId = img.getAttribute("data-attachment-id")?.trim();
+    const src = img.getAttribute("src")?.trim() || "";
+    const matches =
+      (Boolean(targetId) && attrId === targetId) ||
+      src === attachment.url ||
+      src === resolveMediaUrl(attachment.url) ||
+      (Boolean(targetPath) && normalizeImagePath(src) === targetPath);
+    if (!matches) return;
+
+    const figure = img.closest("figure[data-inline-image]");
+    if (figure) {
+      figure.remove();
+    } else {
+      img.remove();
+    }
+    changed = true;
+  });
+
+  return changed ? doc.body.innerHTML : content;
+}
+
+export function extractFirstImageUrl(content: string): string | null {
+  if (!content || !/<img\b/i.test(content)) return null;
+  if (typeof window !== "undefined" && typeof DOMParser !== "undefined") {
+    try {
+      const doc = new DOMParser().parseFromString(content, "text/html");
+      const img = doc.body.querySelector("img[src]");
+      const src = img?.getAttribute("src")?.trim();
+      if (src && isSafeImageUrl(src)) {
+        return resolveMediaUrl(src);
+      }
+      return null;
+    } catch {
+      // fallback below
+    }
+  }
+  const match = content.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (match?.[1] && isSafeImageUrl(match[1])) {
+    return resolveMediaUrl(match[1]);
+  }
+  return null;
+}
+
+export function getGalleryImages<T extends { id: string; url: string; kind: "image" | "file" }>(
+  content: string,
+  attachments: T[],
+  inlineOnlyIds?: Set<string>,
+): T[] {
+  const imageAttachments = attachments.filter((a) => a.kind === "image");
+  if (imageAttachments.length === 0) return [];
+  return imageAttachments.filter((img) => {
+    if (inlineOnlyIds?.has(img.id)) return false;
+    if (isAttachmentEmbeddedInContent(content, img)) return false;
+    return true;
+  });
 }
 
 function sanitizeStyle(style: string): string {
@@ -182,6 +347,12 @@ export function sanitizeBlogHtml(html: string): string {
             el.setAttribute("target", "_blank");
             el.setAttribute("rel", "noopener noreferrer");
           }
+        } else if (name === "src" && tag === "img") {
+          if (!isSafeImageUrl(attr.value)) {
+            el.removeAttribute(attr.name);
+          } else {
+            el.setAttribute("src", resolveMediaUrl(attr.value));
+          }
         } else if (name === "style") {
           const safe = sanitizeStyle(attr.value);
           if (safe) el.setAttribute("style", safe);
@@ -189,7 +360,19 @@ export function sanitizeBlogHtml(html: string): string {
         }
       }
 
+      if (tag === "img") {
+        if (!el.getAttribute("src")) {
+          el.remove();
+          continue;
+        }
+        el.setAttribute("loading", "lazy");
+      }
+
       cleanNode(el);
+
+      if (tag === "figure" && el.hasAttribute("data-inline-image") && !el.querySelector("img")) {
+        el.remove();
+      }
     }
   };
 
