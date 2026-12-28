@@ -22,8 +22,7 @@ import {
   extractFirstTableHtml,
   getCardSummaryText,
   getGalleryImages,
-  isHtmlContent,
-  sanitizeBlogHtml,
+  renderBlogContentToHtml,
 } from "../lib/richContent";
 import {
   connectBlogStream,
@@ -899,18 +898,12 @@ export function BlogPage() {
                   })()}
 
                   <div className="space-y-5 text-[#CBD2E6] text-[15px] sm:text-base md:text-[17px] leading-[1.8] font-light">
-                    {isHtmlContent(activePost.content) ? (
-                      <div
-                        className="rich-blog-content"
-                        dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(activePost.content) }}
-                      />
-                    ) : (
-                      activePost.content.split(/\n\s*\n/).map((para, idx) => (
-                        <p key={idx} className="whitespace-pre-line">
-                          {para}
-                        </p>
-                      ))
-                    )}
+                    <div
+                      className="rich-blog-content"
+                      dangerouslySetInnerHTML={{
+                        __html: renderBlogContentToHtml(activePost.content),
+                      }}
+                    />
                   </div>
 
                   {/* Attached Videos Gallery */}

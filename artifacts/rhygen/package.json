@@ -81,6 +81,7 @@
     "@react-three/fiber": "^9.6.0",
     "@types/three": "^0.184.0",
     "@vercel/blob": "^3.0.0",
+    "marked": "^18.4.4",
     "three": "^0.184.0"
   }
 }

@@ -28,15 +28,14 @@ import {
   X,
 } from "lucide-react";
 import { teamMembers } from "../data/team";
-import { RichBlogEditor, type RichBlogEditorHandle } from "./RichBlogEditor";
+import { MarkdownBlogEditor, type MarkdownBlogEditorHandle } from "./MarkdownBlogEditor";
 import {
   extractFirstTableHtml,
   getCardSummaryText,
   getGalleryImages,
   isAttachmentEmbeddedInContent,
-  isHtmlContent,
   removeAttachmentFromHtml,
-  sanitizeBlogHtml,
+  renderBlogContentToHtml,
   stripHtmlToText,
 } from "../lib/richContent";
 import {
@@ -143,7 +142,7 @@ export function EmployeeBlogPortal() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const editorRef = useRef<RichBlogEditorHandle | null>(null);
+  const editorRef = useRef<MarkdownBlogEditorHandle | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -559,12 +558,13 @@ export function EmployeeBlogPortal() {
       return isAttachmentEmbeddedInContent(content, att);
     });
 
+    const autoExcerpt = getCardSummaryText(content.trim(), "");
     setSubmitting(true);
     try {
       const created = await publishBlogPost(
         {
           title: title.trim(),
-          excerpt: excerpt.trim() || undefined,
+          excerpt: excerpt.trim() || autoExcerpt || undefined,
           content: content.trim(),
           category: resolvedCategory,
           authorName: currentEmployee.name,
@@ -1282,19 +1282,17 @@ export function EmployeeBlogPortal() {
                 </div>
 
                 <div className="space-y-4 text-[#CBD2E6] text-sm sm:text-base leading-relaxed font-light min-h-[140px]">
-                  {isHtmlContent(content) ? (
+                  {content.trim() ? (
                     <div
                       className="rich-blog-content"
-                      dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(content) }}
+                      dangerouslySetInnerHTML={{
+                        __html: renderBlogContentToHtml(content),
+                      }}
                     />
                   ) : (
-                    (content.trim() || "Start writing your article to preview it here...")
-                      .split(/\n\s*\n/)
-                      .map((para, i) => (
-                        <p key={i} className="whitespace-pre-line">
-                          {para}
-                        </p>
-                      ))
+                    <p className="text-white/40 italic">
+                      Start writing your article in Markdown to preview it here...
+                    </p>
                   )}
                 </div>
 
@@ -1435,18 +1433,18 @@ export function EmployeeBlogPortal() {
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold uppercase tracking-[2px] text-white/50">
-                      Article Content
+                      Article Content (Markdown)
                     </label>
                     <span className="text-[11px] font-mono text-cyan">
                       {estimateReadTime(content)}
                     </span>
                   </div>
-                  <RichBlogEditor
+                  <MarkdownBlogEditor
                     ref={editorRef}
                     value={content}
                     onChange={setContent}
                     onUploadImage={handleUploadInlineImage}
-                    placeholder="Write your full engineering note, road-test findings, or announcement. Click Image in the toolbar (or paste/drop) to place images right between text and tables."
+                    placeholder={`# Heading\n\nWrite your engineering note in **Markdown**...\n\nClick **Image** in the toolbar (or paste/drop) to add images between text and tables. Click any image in Live Preview to drag-resize or crop it directly.`}
                   />
                 </div>
 
@@ -1828,18 +1826,12 @@ export function EmployeeBlogPortal() {
                   })()}
 
                   <div className="space-y-5 text-[#CBD2E6] text-[15px] sm:text-base md:text-[17px] leading-[1.8] font-light">
-                    {isHtmlContent(inspectPost.content) ? (
-                      <div
-                        className="rich-blog-content"
-                        dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(inspectPost.content) }}
-                      />
-                    ) : (
-                      inspectPost.content.split(/\n\s*\n/).map((para, idx) => (
-                        <p key={idx} className="whitespace-pre-line">
-                          {para}
-                        </p>
-                      ))
-                    )}
+                    <div
+                      className="rich-blog-content"
+                      dangerouslySetInnerHTML={{
+                        __html: renderBlogContentToHtml(inspectPost.content),
+                      }}
+                    />
                   </div>
 
                   {inspectPost.attachments.some((a) => a.kind === "file" && isVideoAttachment(a)) && (

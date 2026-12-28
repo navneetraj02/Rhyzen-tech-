@@ -1,3 +1,4 @@
+import { marked } from "marked";
 import { resolveMediaUrl } from "./blogApi";
 
 export function isHtmlContent(content: string): boolean {
@@ -7,17 +8,58 @@ export function isHtmlContent(content: string): boolean {
   );
 }
 
+function hasMarkdownSyntax(content: string): boolean {
+  if (!content) return false;
+  return (
+    /!\[[^\]]*\]\([^)]+\)/.test(content) ||
+    /(^|\n)#{1,6}\s+/.test(content) ||
+    /(^|\n)\|.*\|.*\n\|[\s:|-]+\|/.test(content) ||
+    /(^|\n)```/.test(content) ||
+    /\*\*[^*\n]+\*\*/.test(content) ||
+    /~~[^~\n]+~~/.test(content) ||
+    /\[[^\]]+\]\([^)]+\)/.test(content) ||
+    /(^|\n)>\s+/.test(content) ||
+    /(^|\n)([-*+]|\d+\.)\s+/.test(content) ||
+    /(^|\n)---+\s*(\n|$)/.test(content)
+  );
+}
+
+export function isLegacyRichHtml(content: string): boolean {
+  if (!content) return false;
+  const hasBlockHtml = /<\/?(p|div|h[1-6]|table|thead|tbody|tr|th|td|ul|ol|li|blockquote|pre)\b/i.test(
+    content,
+  );
+  if (!hasBlockHtml) return false;
+  return !hasMarkdownSyntax(content);
+}
+
+export function renderBlogContentToHtml(content: string): string {
+  if (!content) return "";
+  if (isLegacyRichHtml(content)) {
+    return sanitizeBlogHtml(content);
+  }
+  const parsed = marked.parse(content, {
+    gfm: true,
+    breaks: true,
+    async: false,
+  }) as string;
+  return sanitizeBlogHtml(parsed);
+}
+
 export function stripHtmlToText(content: string): string {
   if (!content) return "";
+  const html = isLegacyRichHtml(content)
+    ? content
+    : (marked.parse(content, { gfm: true, breaks: true, async: false }) as string);
   if (typeof window !== "undefined" && typeof DOMParser !== "undefined") {
     try {
-      const doc = new DOMParser().parseFromString(content, "text/html");
+      const doc = new DOMParser().parseFromString(html, "text/html");
       return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
     } catch {
       // Fallback below
     }
   }
-  return content
+  return html
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<[^>]+>/g, " ")
@@ -176,13 +218,69 @@ function normalizeImagePath(url: string): string {
   return trimmed.split("?")[0];
 }
 
+export function buildMarkdownImage(img: { id: string; name: string; url: string }): string {
+  const safeAlt = (img.name || "image").replace(/[\[\]\r\n]/g, " ").trim();
+  const safeUrl = resolveMediaUrl(img.url);
+  return `![${safeAlt}](${safeUrl})`;
+}
+
+export function buildResizedMarkdownImageHtml(opts: {
+  id?: string;
+  alt: string;
+  src: string;
+  width?: string; // e.g. "360px" or "50%"
+  align?: "left" | "center" | "right";
+}): string {
+  const safeAlt = escapeHtmlAttr(opts.alt || "Article image");
+  const safeSrc = escapeHtmlAttr(resolveMediaUrl(opts.src));
+  const idAttr = opts.id ? ` data-attachment-id="${escapeHtmlAttr(opts.id)}"` : "";
+  const align = opts.align || "center";
+  const margin =
+    align === "left"
+      ? "18px auto 18px 0"
+      : align === "right"
+        ? "18px 0 18px auto"
+        : "18px auto";
+  const isPct = Boolean(opts.width && opts.width.endsWith("%"));
+  const figureMaxWidth = isPct && opts.width !== "100%" ? opts.width! : "100%";
+  const imgWidth = opts.width
+    ? isPct
+      ? "100%"
+      : opts.width
+    : "auto";
+  return `<figure data-inline-image="true"${idAttr} data-align="${align}" style="margin:${margin};width:100%;max-width:${figureMaxWidth};text-align:${align};"><img src="${safeSrc}" alt="${safeAlt}"${idAttr} data-inline-image="true" loading="lazy" style="width:${imgWidth};max-width:100%;height:auto;display:inline-block;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.35);object-fit:contain;" /></figure>`;
+}
+
+export function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function collectMarkdownImageUrls(content: string): string[] {
+  const urls: string[] = [];
+  const regex = /!\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(content)) !== null) {
+    if (match[1]) urls.push(match[1].trim());
+  }
+  return urls;
+}
+
 export function isAttachmentEmbeddedInContent(
   content: string,
   attachment: { id: string; url: string },
 ): boolean {
-  if (!content || !/<img\b/i.test(content)) return false;
+  if (!content) return false;
   const targetId = (attachment.id || "").trim();
   const targetPath = normalizeImagePath(attachment.url);
+
+  // Check Markdown image syntax ![alt](url)
+  const mdUrls = collectMarkdownImageUrls(content);
+  for (const raw of mdUrls) {
+    if (raw === attachment.url || raw === resolveMediaUrl(attachment.url)) return true;
+    if (targetPath && normalizeImagePath(raw) === targetPath) return true;
+  }
+
+  if (!/<img\b/i.test(content)) return false;
 
   if (typeof window !== "undefined" && typeof DOMParser !== "undefined") {
     try {
@@ -217,55 +315,141 @@ export function removeAttachmentFromHtml(
   content: string,
   attachment: { id: string; url: string },
 ): string {
-  if (!content || !/<img\b/i.test(content)) return content;
-  if (typeof window === "undefined" || typeof DOMParser === "undefined") {
-    return content;
-  }
+  if (!content) return content;
   const targetId = (attachment.id || "").trim();
   const targetPath = normalizeImagePath(attachment.url);
-  const doc = new DOMParser().parseFromString(content, "text/html");
-  let changed = false;
+  const resolved = resolveMediaUrl(attachment.url);
 
-  Array.from(doc.body.querySelectorAll("img")).forEach((img) => {
-    const attrId = img.getAttribute("data-attachment-id")?.trim();
-    const src = img.getAttribute("src")?.trim() || "";
-    const matches =
-      (Boolean(targetId) && attrId === targetId) ||
-      src === attachment.url ||
-      src === resolveMediaUrl(attachment.url) ||
-      (Boolean(targetPath) && normalizeImagePath(src) === targetPath);
-    if (!matches) return;
+  let next = content;
 
-    const figure = img.closest("figure[data-inline-image]");
-    if (figure) {
-      figure.remove();
-    } else {
-      img.remove();
+  // Remove Markdown image syntax ![alt](url)
+  next = next.replace(
+    /!\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)\n?/g,
+    (full, url: string) => {
+      const raw = url.trim();
+      if (
+        raw === attachment.url ||
+        raw === resolved ||
+        (Boolean(targetPath) && normalizeImagePath(raw) === targetPath)
+      ) {
+        return "";
+      }
+      return full;
+    },
+  );
+
+  // Remove inline HTML <figure data-inline-image>...</figure> or <img> matching id/url
+  if (/<figure\b[^>]*data-inline-image|<img\b/i.test(next)) {
+    next = next.replace(
+      /<figure\b[^>]*data-inline-image[^>]*>[\s\S]*?<\/figure>\n?/gi,
+      (full) => {
+        if (
+          (targetId && full.includes(`data-attachment-id="${targetId}"`)) ||
+          (attachment.url && full.includes(attachment.url)) ||
+          (resolved && full.includes(resolved)) ||
+          (targetPath && full.includes(targetPath))
+        ) {
+          return "";
+        }
+        return full;
+      },
+    );
+    next = next.replace(/<img\b[^>]*\/?>\n?/gi, (full) => {
+      if (
+        (targetId && full.includes(`data-attachment-id="${targetId}"`)) ||
+        (attachment.url && full.includes(attachment.url)) ||
+        (resolved && full.includes(resolved)) ||
+        (targetPath && full.includes(targetPath))
+      ) {
+        return "";
+      }
+      return full;
+    });
+  }
+
+  return next.replace(/\n{3,}/g, "\n\n");
+}
+
+export function replaceImageInContent(
+  content: string,
+  targetSrc: string,
+  replacement: string,
+): string {
+  if (!content || !targetSrc) return content;
+  const targetPath = normalizeImagePath(targetSrc);
+  const resolvedTarget = resolveMediaUrl(targetSrc);
+  let replaced = false;
+
+  // Try replacing matching HTML <figure data-inline-image> first
+  let next = content.replace(
+    /<figure\b[^>]*data-inline-image[^>]*>[\s\S]*?<\/figure>/gi,
+    (full) => {
+      if (replaced) return full;
+      const srcMatch = full.match(/<img[^>]+src=["']([^"']+)["']/i);
+      const src = srcMatch?.[1]?.trim() || "";
+      if (
+        src === targetSrc ||
+        src === resolvedTarget ||
+        (Boolean(targetPath) && normalizeImagePath(src) === targetPath)
+      ) {
+        replaced = true;
+        return replacement;
+      }
+      return full;
+    },
+  );
+  if (replaced) return next;
+
+  // Try replacing standalone HTML <img>
+  next = next.replace(/<img\b[^>]*\/?>/gi, (full) => {
+    if (replaced) return full;
+    const srcMatch = full.match(/src=["']([^"']+)["']/i);
+    const src = srcMatch?.[1]?.trim() || "";
+    if (
+      src === targetSrc ||
+      src === resolvedTarget ||
+      (Boolean(targetPath) && normalizeImagePath(src) === targetPath)
+    ) {
+      replaced = true;
+      return replacement;
     }
-    changed = true;
+    return full;
   });
+  if (replaced) return next;
 
-  return changed ? doc.body.innerHTML : content;
+  // Try replacing Markdown ![alt](url)
+  next = next.replace(
+    /!\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g,
+    (full, url: string) => {
+      if (replaced) return full;
+      const raw = url.trim();
+      if (
+        raw === targetSrc ||
+        raw === resolvedTarget ||
+        (Boolean(targetPath) && normalizeImagePath(raw) === targetPath)
+      ) {
+        replaced = true;
+        return replacement;
+      }
+      return full;
+    },
+  );
+  return next;
 }
 
 export function extractFirstImageUrl(content: string): string | null {
-  if (!content || !/<img\b/i.test(content)) return null;
-  if (typeof window !== "undefined" && typeof DOMParser !== "undefined") {
-    try {
-      const doc = new DOMParser().parseFromString(content, "text/html");
-      const img = doc.body.querySelector("img[src]");
-      const src = img?.getAttribute("src")?.trim();
-      if (src && isSafeImageUrl(src)) {
-        return resolveMediaUrl(src);
-      }
-      return null;
-    } catch {
-      // fallback below
-    }
-  }
-  const match = content.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (match?.[1] && isSafeImageUrl(match[1])) {
-    return resolveMediaUrl(match[1]);
+  if (!content) return null;
+  // Find whichever comes first: markdown image or HTML img
+  const mdMatch = content.match(/!\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/);
+  const htmlMatch = content.match(/<img[^>]+src=["']([^"']+)["']/i);
+
+  const mdIdx = mdMatch?.index ?? Infinity;
+  const htmlIdx = htmlMatch?.index ?? Infinity;
+
+  if (mdIdx === Infinity && htmlIdx === Infinity) return null;
+  const chosen = mdIdx < htmlIdx ? mdMatch?.[1] : htmlMatch?.[1];
+  if (chosen && isSafeImageUrl(chosen.trim())) {
+    return resolveMediaUrl(chosen.trim());
   }
   return null;
 }
@@ -391,23 +575,29 @@ export function sanitizeBlogHtml(html: string): string {
 }
 
 export function extractFirstTableHtml(content: string): string | null {
-  if (!content || !/<table\b/i.test(content)) return null;
+  if (!content) return null;
+  const html = renderBlogContentToHtml(content);
+  if (!/<table\b/i.test(html)) return null;
   if (typeof window === "undefined" || typeof DOMParser === "undefined") {
-    const match = content.match(/<table[\s\S]*?<\/table>/i);
+    const match = html.match(/<table[\s\S]*?<\/table>/i);
     return match ? sanitizeBlogHtml(match[0]) : null;
   }
-  const doc = new DOMParser().parseFromString(content, "text/html");
+  const doc = new DOMParser().parseFromString(html, "text/html");
   const table = doc.body.querySelector("table");
   if (!table) return null;
   return sanitizeBlogHtml(table.outerHTML);
 }
 
 export function getCardSummaryText(content: string, fallbackExcerpt: string): string {
-  if (!content || !/<table\b/i.test(content)) {
+  if (!content) return fallbackExcerpt;
+  const html = renderBlogContentToHtml(content);
+  const hasTable = /<table\b/i.test(html);
+  const hasMarkdownOrHtml = hasTable || hasMarkdownSyntax(content) || isHtmlContent(content);
+  if (!hasMarkdownOrHtml) {
     return fallbackExcerpt;
   }
   // Remove tables when generating card summary text so cell values don't dump as "Header 1 Cell Cell"
-  const withoutTables = content.replace(/<table[\s\S]*?<\/table>/gi, " ");
+  const withoutTables = html.replace(/<table[\s\S]*?<\/table>/gi, " ");
   const text = stripHtmlToText(withoutTables);
   if (text.length > 0) {
     return text.length > 165 ? `${text.slice(0, 162).trim()}...` : text;
